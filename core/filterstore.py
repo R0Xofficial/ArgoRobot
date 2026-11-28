@@ -242,5 +242,41 @@ async def clear(chat_id: int) -> int:
     return len(rows)
 
 
+# --- The break between two answers of the same filter ------------------------------------------
+
+DEFAULT_COOLDOWN = 5   # seconds
+MAX_COOLDOWN = 3600
+_cooldowns: dict[int, int] = {}
+
+
+async def cooldown(chat_id: int) -> int:
+    """Seconds the same filter waits before it answers again in this chat (0: it answers every time)."""
+    cached = _cooldowns.get(chat_id)
+    if cached is not None:
+        return cached
+    row = await database.fetch_one("SELECT cooldown FROM filter_settings WHERE chat_id = $1", chat_id)
+    value = row["cooldown"] if row else DEFAULT_COOLDOWN
+    if len(_cooldowns) >= CACHE_LIMIT:
+        _cooldowns.clear()
+    _cooldowns[chat_id] = value
+    return value
+
+
+async def set_cooldown(chat_id: int, seconds: int | None) -> int:
+    """Set the break (None: back to the default). Returns what is in force now."""
+    if seconds is None or seconds == DEFAULT_COOLDOWN:
+        await database.execute("DELETE FROM filter_settings WHERE chat_id = $1", chat_id)
+        seconds = DEFAULT_COOLDOWN
+    else:
+        await database.execute(
+            "INSERT INTO filter_settings (chat_id, cooldown) VALUES ($1, $2) "
+            "ON CONFLICT (chat_id) DO UPDATE SET cooldown = EXCLUDED.cooldown",
+            chat_id, seconds,
+        )
+    _cooldowns[chat_id] = seconds
+    return seconds
+
+
 def forget(chat_id: int) -> None:
     _triggers.pop(chat_id, None)
+    _cooldowns.pop(chat_id, None)

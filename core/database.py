@@ -368,6 +368,12 @@ CREATE TABLE IF NOT EXISTS gban_requests (
 );
 ALTER TABLE gban_requests ADD COLUMN IF NOT EXISTS deliveries TEXT NOT NULL DEFAULT '[]';
 
+-- How long the same filter waits before it answers again in a chat (core/filterstore.py); no row = the default.
+CREATE TABLE IF NOT EXISTS filter_settings (
+    chat_id  BIGINT PRIMARY KEY,
+    cooldown INTEGER NOT NULL
+);
+
 -- Bans of people Telegram won't let the bot touch yet; applied when they show up (core/prebans.py).
 CREATE TABLE IF NOT EXISTS chat_prebans (
     chat_id    BIGINT NOT NULL,

@@ -116,6 +116,7 @@ ITEMS: list[Item] = [
     Item("filters", "Filters", [
         Table("filters", {"pattern": "s", "content": "s", "media_type": "s?", "media_file_id": "s?", "created_by": "i?"},
               key=("pattern",), choices={"media_type": MEDIA}, check=_filter, limit=500),
+        Table("filter_settings", {"cooldown": "i"}, single=True, ranges={"cooldown": (0, 3600)}),
     ]),
     Item("blacklist", "The blacklist and its settings", [
         Table("blacklist", {"pattern": "s", "action": "s?", "action_seconds": "i", "reason": "s?", "added_by": "i?"},
