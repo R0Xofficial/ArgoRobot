@@ -821,7 +821,7 @@ func cmdGbanrequests(c *core.Ctx) error {
 	if arg != "" {
 		on, ok := text.ParseSwitch(arg)
 		if !ok {
-			c.Say("Invalid choice. Use /gbanrequests on or /gbanrequests off.")
+			c.Say("Invalid choice. Use <code>/gbanrequests on</code> or <code>/gbanrequests off</code>.")
 			return nil
 		}
 		if err := c.App.SetGbanRequestsWanted(c.Ctx, c.User.Id, on); err != nil {
