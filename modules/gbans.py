@@ -223,8 +223,6 @@ async def _alert(bot: Bot, chat_id: int, ban: dict, thread_id: int | None, name:
         tr("gbans.user_2", user_id=user_ref(ban['user_id'], name)),
         tr("gbans.reason", reason=esc(ban['reason'])),
     ]
-    if at_name(settings.SUPPORT_CHAT_USERNAME):
-        lines.append(f"<b>Appeal Chat:</b> {esc(at_name(settings.SUPPORT_CHAT_USERNAME))}")
     await _notify(bot, chat_id, "\n".join(lines), thread_id=thread_id)
 
 
@@ -721,7 +719,7 @@ async def cmd_gstat(message: Message, command: CommandObject, role: Role | None 
             else:
                 lines.append(f"• <b>Admin:</b> {user_ref(ban['admin_id'], ban['admin_name'])}")
         if at_name(settings.SUPPORT_CHAT_USERNAME):
-            lines.append(f"\nIf you think this is a mistake, contact {esc(at_name(settings.SUPPORT_CHAT_USERNAME))}.")
+            lines.append(f"• <b>Support:</b> {esc(at_name(settings.SUPPORT_CHAT_USERNAME))}")
     else:
         lines.append("• <b>Status:</b> <code>Not Banned</code>")
 

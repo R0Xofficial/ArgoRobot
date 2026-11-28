@@ -10,7 +10,7 @@ from aiogram.filters import CommandObject
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Message
 
 from config import settings
-from core import filterstore, moderation, sender
+from core import disabled, filterstore, moderation, sender
 from core.filterstore import FilterError
 from core.filters import cmd
 from core.helpers import edit, reply
@@ -33,6 +33,7 @@ HELP = [
     ("/filter \"a long sentence\" <reply or text>", "filters.help.save_a_filter_for_a_2", "common.admins"),
     ("/filter (word1, word2, \"long sentence\") <reply or text>", "filters.help.save_one_filter_that_matches", "common.admins"),
     ("/stop <keyword>", "filters.help.remove_a_filter_accepts_the", "common.admins"),
+    ("/filtercooldown [seconds|default]", "filters.help.show_or_set_how_long_the_same", "common.admins"),
     ("/stopAll", "filters.help.remove_every_filter_at_once", "common.chat_owner"),
 ]
 
@@ -69,14 +70,13 @@ HELP_NOTES = [
 
 router = Router(name="filters")
 
-# Last: by the time a message gets here, the modules that act on commands and on
-# unwanted messages (flood, blacklists, ...) have had their say, and answering a
-# keyword never takes a message from anyone else.
-PRIORITY = 50
+# Asked before the commands, so that a filter named like a command answers it; it never takes the message (see _answer_keyword).
+# After the modules that delete or stop unwanted messages (flood, locks, blacklists, afk).
+PRIORITY = -45
 
 RIGHT = "can_change_info"
 CB_CLEAR = "filters:clear:"  # filters:clear:yes / filters:clear:no
-COOLDOWN = 5.0  # seconds before the same filter answers again in the same chat
+# How long the same filter waits before it answers again in the same chat: /filtercooldown (core/filterstore.py).
 MAX_LISTED = 100
 NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 
@@ -166,6 +166,29 @@ async def cmd_stop(message: Message, command: CommandObject, role: Role | None =
     await reply(message, "\n".join(lines))
 
 
+@router.message(cmd("filtercooldown"))
+async def cmd_filtercooldown(message: Message, command: CommandObject, role: Role | None = None) -> None:
+    if message.chat.type not in GROUP_TYPES:
+        await reply(message, tr("common.this_command_only_works_in_groups"))
+        return
+    if not await _admin_only(message, role):
+        return
+    arg = (command.args or "").strip().lower()
+    if not arg:
+        await reply(message, tr("filters.cooldown_is", seconds=await filterstore.cooldown(message.chat.id), max=filterstore.MAX_COOLDOWN))
+        return
+    if arg in ("default", "reset"):
+        seconds = None
+    elif arg.isdigit() and int(arg) <= filterstore.MAX_COOLDOWN:
+        seconds = int(arg)
+    else:
+        await reply(message, tr("filters.cooldown_usage", max=filterstore.MAX_COOLDOWN))
+        return
+    now = await filterstore.set_cooldown(message.chat.id, seconds)
+    _answered.clear()
+    await reply(message, tr("filters.cooldown_set", seconds=now))
+
+
 @router.message(cmd("stopall", "stopAll"))
 async def cmd_stopall(message: Message) -> None:
     try:
@@ -208,8 +231,16 @@ async def cb_stopall(callback: CallbackQuery) -> None:
 
 # --- Answering ------------------------------------------------------------------------------
 
-def _looks_like_command(text: str) -> bool:
-    return len(text) > 1 and text[0] in settings.COMMAND_PREFIXES and text[1].isalpha()
+def _command_word(text: str) -> str | None:
+    """The command (as typed, without "@bot") when the text starts with a real command of the bot, else None.
+    Such a message is matched by its command word only, so a filter named "/ban" answers /ban (the command still
+    runs), while a filter named "bot" is not answered by "/filter bot hi". Anything that starts with "/" but is
+    not a command of the bot (a joke command like "/gbam") is just text."""
+    word = text.split(maxsplit=1)[0]
+    if len(word) < 2 or word[0] not in settings.COMMAND_PREFIXES or not word[1].isalpha():
+        return None
+    word = word.split("@")[0]
+    return word if disabled.lookup(word) is not None else None
 
 
 async def _matched(message: Message) -> dict[str, Any] | bool:
@@ -220,15 +251,15 @@ async def _matched(message: Message) -> dict[str, Any] | bool:
         or user is None
         or user.is_bot
         or message.chat.type not in GROUP_TYPES
-        or _looks_like_command(text)
     ):
         return False
-    pattern = await filterstore.match(message.chat.id, text)
+    pattern = await filterstore.match(message.chat.id, _command_word(text) or text)
     if pattern is None:
         return False
     now = time.monotonic()
     key = (message.chat.id, pattern)
-    if now - _answered.get(key, -COOLDOWN) < COOLDOWN:
+    wait = await filterstore.cooldown(message.chat.id)
+    if now - _answered.get(key, -wait - 1) < wait:
         return False
     if len(_answered) > 5000:
         _answered.clear()
@@ -236,7 +267,19 @@ async def _matched(message: Message) -> dict[str, Any] | bool:
     return {"filter_pattern": pattern}
 
 
-@router.message(_matched)
+async def _answer_keyword(message: Message, bot: Bot) -> bool:
+    """Answers a keyword, and then lets the message go on: a filter never takes a message (or a command) from anyone else."""
+    found = await _matched(message)
+    if found:
+        await on_match(message, bot, found["filter_pattern"])
+    return False
+
+
+@router.message(_answer_keyword)
+async def _never(message: Message) -> None:  # pragma: no cover - the filter above never lets a message through
+    return None
+
+
 async def on_match(message: Message, bot: Bot, filter_pattern: str) -> None:
     row = await filterstore.get(message.chat.id, filter_pattern)
     if row is None:
