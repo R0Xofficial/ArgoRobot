@@ -322,9 +322,9 @@ func TestGstat(t *testing.T) {
 	got = lastText(t, e)
 	contains(t, got, "<code>Banned</code>")
 	contains(t, got, "<code>a reason</code>")
-	contains(t, got, "\n\nIf you think this is a mistake, contact ")
-	if strings.Contains(got, "Support:") {
-		t.Fatalf("the support chat is named at the bottom: %q", got)
+	contains(t, got, "• <b>Support:</b> ")
+	if strings.Contains(got, "If you think this is a mistake") {
+		t.Fatalf("the support chat is a line of the list, not a sentence: %q", got)
 	}
 	if strings.Contains(got, "Sudo Sam") {
 		t.Fatalf("only staff sees the admin: %q", got)

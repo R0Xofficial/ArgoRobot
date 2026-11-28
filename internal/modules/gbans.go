@@ -240,9 +240,6 @@ func gbanAlert(c *core.Ctx, chatID int64, ban *core.Gban, thread int64, name str
 		c.T("gbans.user_2", core.V{"user_id": text.UserRef(ban.UserID, name)}),
 		c.T("gbans.reason", core.V{"reason": text.Esc(ban.Reason)}),
 	}
-	if support := atName(c.App.Cfg.SupportChatUsername); support != "" {
-		lines = append(lines, "<b>Appeal Chat:</b> "+text.Esc(support))
-	}
 	notifyChat(c.Ctx, c.Bot, place{chat: chatID, thread: thread}, strings.Join(lines, "\n"))
 }
 
@@ -772,7 +769,7 @@ func cmdGstat(c *core.Ctx) error {
 			}
 		}
 		if support := atName(c.App.Cfg.SupportChatUsername); support != "" {
-			lines = append(lines, "\nIf you think this is a mistake, contact "+text.Esc(support)+".")
+			lines = append(lines, "• <b>Support:</b> "+text.Esc(support))
 		}
 	} else {
 		lines = append(lines, "• <b>Status:</b> <code>Not Banned</code>")
