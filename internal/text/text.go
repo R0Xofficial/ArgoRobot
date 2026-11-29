@@ -17,6 +17,12 @@ var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 // Esc escapes text for use between HTML tags. Only &, < and > matter there; quotes stay readable.
 func Esc(value any) string { return escaper.Replace(fmt.Sprint(value)) }
 
+var codeTags = strings.NewReplacer("&lt;code&gt;", "<code>", "&lt;/code&gt;", "</code>")
+
+// EscCode is Esc for the text of a module (help pages, notes): everything is made safe for HTML except the
+// <code> examples the translations use, which stay as formatting.
+func EscCode(value any) string { return codeTags.Replace(Esc(value)) }
+
 var tagRE = regexp.MustCompile(`<[^>]*>`)
 
 // StripTags is the plain-text version of an HTML message (the fallback when Telegram rejects the markup).

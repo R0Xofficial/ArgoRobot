@@ -231,11 +231,7 @@ func cmdInfo(c *core.Ctx) error {
 	if err != nil {
 		var te *core.TargetError
 		if asTargetError(err, &te) {
-			if te.Unknown {
-				c.Say(c.T("misc.unknown_user"))
-			} else {
-				c.Say(text.Esc(te.Msg))
-			}
+			c.Say(text.Esc(te.Msg)) // an unknown @username says so, in the words of targets.i_don_t_know_yet_reply
 			return nil
 		}
 		return err

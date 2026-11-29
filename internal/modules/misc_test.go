@@ -7,6 +7,7 @@ import (
 
 	"argo/internal/core"
 	"argo/internal/i18n"
+	"argo/internal/modules"
 
 	. "argo/internal/testutil"
 )
@@ -126,7 +127,7 @@ func TestInfoGbanned(t *testing.T) {
 	contains(t, got, "<b>Chat Info</b>")
 	contains(t, got, "https://t.me/newsch")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/info 777777"})
-	contains(t, lastText(t, e), "I don't know")
+	contains(t, lastText(t, e), "control over that user")
 }
 
 func TestLookups(t *testing.T) {
@@ -166,4 +167,32 @@ func TestLookups(t *testing.T) {
 	contains(t, got, "Slow down")
 	got = say(sudo, "/cash 12,5 usd pln")
 	contains(t, got, "<code>50.00 PLN</code>")
+}
+
+// The notes and descriptions of the help pages are plain text made safe for HTML, but the <code> examples of the
+// translations must stay formatting (not show up as &lt;code&gt;), in every language.
+func TestHelpKeepsCodeExamples(t *testing.T) {
+	if err := i18n.Load("../../locales"); err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for _, code := range i18n.Codes() {
+		l := i18n.Lang(code)
+		for _, tag := range []string{"antiflood.note.setflood_10_more_than_ten", "backups.note.export_everything_export_approves_only"} {
+			got := modules.Paragraphs(l.T(tag))
+			if strings.Contains(got, "&lt;code&gt;") || strings.Contains(got, "&lt;/code&gt;") {
+				t.Fatalf("%s %s shows the code tags: %q", code, tag, got)
+			}
+			if strings.Count(got, "<code>") != strings.Count(got, "</code>") || !strings.Contains(got, "<code>/") {
+				t.Fatalf("%s %s lost its examples: %q", code, tag, got)
+			}
+			checked++
+		}
+	}
+	if checked < 8 {
+		t.Fatal("nothing checked")
+	}
+	if got := modules.Paragraphs("Actions: ban, tban <time>.\n<code>/ban 5</code> bans."); got != "Actions: ban, tban &lt;time&gt;.\n<code>/ban 5</code> bans." {
+		t.Fatalf("%q", got)
+	}
 }

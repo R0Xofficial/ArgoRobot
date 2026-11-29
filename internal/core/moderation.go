@@ -315,7 +315,7 @@ func (c *Ctx) PerformBan(err error) error {
 		p := strings.ToLower(tg.Description)
 		for _, k := range []string{"user not found", "participant_id_invalid", "user_not_participant", "member not found"} {
 			if strings.Contains(p, k) {
-				return &ModerationError{Msg: c.T("common.that_user_isn_t_in_this"), Unknown: true}
+				return &ModerationError{Msg: c.T("misc.unknown_user"), Unknown: true}
 			}
 		}
 	}

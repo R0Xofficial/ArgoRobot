@@ -91,8 +91,8 @@ func TestGbanEnforcement(t *testing.T) {
 		t.Fatalf("banned once: %d", len(e.Fake.Calls("banChatMember")))
 	}
 	s := sent(e)
-	if len(s) != 1 || !strings.Contains(s[0], "Detected globally banned user") || !strings.Contains(s[0], "I banned them here") || !strings.Contains(s[0], "<code>spammer</code>") ||
-		!strings.Contains(s[0], "@ArgoRobotSupport") {
+	if len(s) != 1 || !strings.Contains(s[0], "Detected globally banned user") || !strings.Contains(s[0], "I banned ") || !strings.Contains(s[0], "<code>spammer</code>") ||
+		strings.Contains(s[0], "@ArgoRobotSupport") /* the alert has no support line */ {
 		t.Fatalf("alert: %q", s)
 	}
 	// a command of theirs does not run

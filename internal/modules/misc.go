@@ -232,7 +232,7 @@ func cleandoc(s string) string {
 func paragraphs(s string) string {
 	lines := strings.Split(cleandoc(s), "\n")
 	for i, l := range lines {
-		lines[i] = text.Esc(strings.TrimRight(l, " \t\r\f\v"))
+		lines[i] = text.EscCode(strings.TrimRight(l, " \t\r\f\v"))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -257,7 +257,7 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 	head := []string{pageTitle}
 	if chosen == "" {
 		if m.info.Description != "" {
-			head = append(head, "<i>"+text.Esc(c.L.Or("help.description."+m.info.Name, m.info.Description))+"</i>")
+			head = append(head, "<i>"+text.EscCode(c.L.Or("help.description."+m.info.Name, m.info.Description))+"</i>")
 		}
 		if m.help.About != "" {
 			head = append(head, "", paragraphs(c.T(m.help.About)))
@@ -266,7 +266,7 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 	var blocks []string
 	for _, d := range m.detailed(c, role, chosen) {
 		line := "<code>" + text.Esc(d.usage) + "</code>"
-		blocks = append(blocks, line+"\n"+text.Esc(c.T(d.description)))
+		blocks = append(blocks, line+"\n"+text.EscCode(c.T(d.description)))
 	}
 	var hint []string
 	if chosen == "" && len(m.visibleSections(role)) > 0 {

@@ -310,7 +310,7 @@ func TestAdminSwitches(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: alice, Text: "/staffhelp"})
 	contains(t, lastText(t, e), "<b>off</b> in this chat")
 	e.Send(Msg{Chat: chat, From: owner, Text: "/staffhelp maybe"})
-	contains(t, lastText(t, e), "Use /staffhelp on or /staffhelp off")
+	contains(t, lastText(t, e), "Use <code>/staffhelp on</code> or <code>/staffhelp off</code>")
 
 	e.Send(Msg{Chat: chat, From: owner, Text: "/anonadmin on"})
 	contains(t, lastText(t, e), "Anonymous admins can now use all commands")
@@ -577,7 +577,7 @@ func TestRootIsEnglishOnlyAndForStaff(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: bob, Text: "/modules"}) // nobody but Developers answers
 	nothing(t, e)
 	e.Send(Msg{Chat: chat, From: root, Text: "/module"})
-	want(t, lastText(t, e), "Usage: /module &lt;enable|disable&gt; &lt;name&gt;")
+	want(t, lastText(t, e), "Usage: <code>/module &lt;enable|disable&gt; &lt;name&gt;</code>")
 }
 
 func TestModulesCommand(t *testing.T) {
@@ -881,7 +881,7 @@ func TestPinned(t *testing.T) {
 func TestPermapin(t *testing.T) {
 	e := setup2(t)
 	e.Send(Msg{Chat: chat, From: alice, Text: "/permapin"})
-	contains(t, lastText(t, e), "Use /permapin")
+	contains(t, lastText(t, e), "Use <code>/permapin")
 	e.Send(Msg{Chat: dave.ID, Type: "private", From: dave, Text: "/permapin hi"})
 	e.Fake.Reset()
 	e.Send(Msg{Chat: chat, From: dave, Text: "/permapin hello"})
@@ -910,7 +910,7 @@ func TestLinkedChannelSwitches(t *testing.T) {
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + cmd})
 		contains(t, lastText(t, e), "currently <b>off</b>")
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + cmd + " maybe"})
-		contains(t, lastText(t, e), "Use /"+cmd+" on")
+		contains(t, lastText(t, e), "Use <code>/"+cmd+" on")
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + cmd + " on"})
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + cmd})
 		contains(t, lastText(t, e), "currently <b>on</b>")

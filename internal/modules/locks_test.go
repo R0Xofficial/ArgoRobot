@@ -37,16 +37,16 @@ func TestLockCommands(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: alice, Text: "/locktypes"})
 	contains(t, lastText(t, e), "<code>invitelink</code>*")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockmode"})
-	contains(t, lastText(t, e), "Use /lockmode")
+	contains(t, lastText(t, e), "Use <code>/lockmode")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockmode tmute 1h"})
 	contains(t, lastText(t, e), "1 hour")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockmode bogus"})
-	contains(t, lastText(t, e), "Use /lockmode")
+	contains(t, lastText(t, e), "Use <code>/lockmode")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockwarns on"})
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockwarns"})
 	contains(t, lastText(t, e), "on")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/lockwarns maybe"})
-	contains(t, lastText(t, e), "Use /lockwarns")
+	contains(t, lastText(t, e), "Use <code>/lockwarns")
 }
 
 func TestLockDeletesAndExempts(t *testing.T) {

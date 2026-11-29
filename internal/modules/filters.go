@@ -30,6 +30,7 @@ func registerFilters(r *core.Router) {
 	r.Command(cmdStopall, "stopall")
 	r.Button(cbFiltersClear, cbStopall)
 	// Answering a keyword (or a filter named like a command) never takes a message from anyone else.
+	r.Watch(-1, "filters:command", watchFilterCommand) // a real command never reaches the late watchers, so its filter is answered first
 	r.Watch(50, "filters", watchFilters)
 }
 
@@ -154,6 +155,7 @@ func cmdFilterCooldown(c *core.Ctx) error {
 		}
 		seconds = n
 	}
+	c.App.ForgetCooldownsWithPrefix(fmt.Sprintf("filter:%d/", chatID)) // a new break starts from scratch
 	now, err := c.App.SetFilterCooldown(c.Ctx, chatID, seconds)
 	if err != nil {
 		return err
@@ -261,7 +263,25 @@ func commandWord(c *core.Ctx, s string) string {
 	return ""
 }
 
-func watchFilters(c *core.Ctx) (bool, error) {
+// watchFilterCommand answers a filter named like a real command of the bot (/ban, /filters): the filter first, then
+// the command runs as usual.
+func watchFilterCommand(c *core.Ctx) (bool, error) {
+	if m := c.Msg; m != nil && commandWord(c, firstText(m)) == "" {
+		return false, nil
+	}
+	return answerFilter(c)
+}
+
+func firstText(m *gotgbot.Message) string {
+	if m.Text != "" {
+		return m.Text
+	}
+	return m.Caption
+}
+
+func watchFilters(c *core.Ctx) (bool, error) { return answerFilter(c) }
+
+func answerFilter(c *core.Ctx) (bool, error) {
 	m := c.Msg
 	if m == nil || c.Cb != nil || c.Edited || c.User == nil || c.User.IsBot || !isGroup(m.Chat.Type) {
 		return false, nil

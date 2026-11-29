@@ -276,7 +276,7 @@ func TestTargetsByMentionAndUsername(t *testing.T) {
 	// Unknown everywhere.
 	e.Fake.Reset()
 	e.Send(Msg{Chat: chat, From: alice, Text: "/ban @nobody_here"})
-	if got := lastText(t, e); !strings.Contains(got, "nobody_here") {
+	if got := lastText(t, e); !strings.Contains(got, "Could not find a user") {
 		t.Errorf("expected the unknown-user hint, got %q", got)
 	}
 }
@@ -331,7 +331,7 @@ func TestWarnSettingsAndMode(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: alice, Text: "/warnmode tmute 30m"})
 	want(t, lastText(t, e), "A user who reaches the warn limit now gets: <b>tmute for 30 minutes</b>.")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/warnmode delete"})
-	if got := lastText(t, e); !strings.Contains(got, "Use /warnmode") {
+	if got := lastText(t, e); !strings.Contains(got, "Use <code>/warnmode") {
 		t.Errorf("delete is not a limit action: %q", got)
 	}
 	e.Send(Msg{Chat: chat, From: alice, Text: "/warnmode tban"})

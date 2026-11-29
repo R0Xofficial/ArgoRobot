@@ -18,3 +18,5 @@ func WaitZombieTasks() { zombieTasks.Wait() }
 func init() { zombiePause = 0 }
 
 func ForgetRecent(chat, user int64) { forgetRecent(chat, user) }
+
+func Paragraphs(s string) string { return paragraphs(s) }

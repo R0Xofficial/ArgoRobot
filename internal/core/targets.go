@@ -142,7 +142,7 @@ func (c *Ctx) targetByUsername(username string, allowChats bool) (*Target, error
 	}
 	chat, err := c.getChatByUsername(username)
 	if err != nil {
-		return nil, &TargetError{Msg: c.T("targets.i_don_t_know_yet_reply", i18nV{"username": username}), Unknown: true}
+		return nil, &TargetError{Msg: c.T("targets.i_don_t_know_yet_reply"), Unknown: true}
 	}
 	c.learnChat(chat)
 	return c.targetFromChat(chat, allowChats)

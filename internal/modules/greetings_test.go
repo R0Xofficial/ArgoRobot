@@ -52,7 +52,7 @@ func TestGreetingCommands(t *testing.T) {
 	contains(t, got[len(got)-2], "<b>Message:</b> <code>Default</code>")
 	for _, c := range []string{"welcomemute", "cleanwelcome", "cleanservice"} {
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + c + " maybe"})
-		contains(t, lastText(t, e), "Use /"+c)
+		contains(t, lastText(t, e), "Use <code>/"+c)
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + c + " on"})
 		e.Send(Msg{Chat: chat, From: alice, Text: "/" + c + " on"})
 		contains(t, lastText(t, e), "already")

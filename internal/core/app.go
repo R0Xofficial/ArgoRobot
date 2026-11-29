@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -133,6 +134,17 @@ func (a *App) Cooldown(key string, d time.Duration) bool {
 	}
 	a.cooldowns.put(key, now)
 	return true
+}
+
+// ForgetCooldownsWithPrefix lets every key that starts with prefix answer again at once.
+func (a *App) ForgetCooldownsWithPrefix(prefix string) {
+	a.cooldowns.mu.Lock()
+	defer a.cooldowns.mu.Unlock()
+	for k := range a.cooldowns.m {
+		if strings.HasPrefix(k, prefix) {
+			delete(a.cooldowns.m, k)
+		}
+	}
 }
 
 // ForgetCooldown lets key answer again at once (the thing it was recorded for did not happen after all).

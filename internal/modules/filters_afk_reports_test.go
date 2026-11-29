@@ -259,7 +259,7 @@ func TestFilterCooldownCommand(t *testing.T) {
 	}
 	for _, bad := range []string{"abc", "-3", "3601", "2.5", "+5", "1 2"} {
 		e.Send(Msg{Chat: chat, From: alice, Text: "/filtercooldown " + bad})
-		contains(t, lastText(t, e), "Use /filtercooldown")
+		contains(t, lastText(t, e), "Use <code>/filtercooldown")
 		if e.App.FilterCooldown(e.Ctx(), chat) != 60 {
 			t.Fatalf("%q changed it", bad)
 		}
