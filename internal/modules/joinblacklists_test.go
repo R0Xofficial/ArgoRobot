@@ -1,8 +1,11 @@
 package modules_test
 
 import (
+	"strings"
 	"testing"
+	"time"
 
+	"argo/internal/core"
 	. "argo/internal/testutil"
 )
 
@@ -112,5 +115,66 @@ func TestJoinBlacklistEnforcement(t *testing.T) {
 	e.Send(joinOf(Person{ID: 720, Name: "Quiet"}, Person{ID: 720, Name: "Quiet"}))
 	if len(e.Fake.Calls("banChatMember")) != 0 {
 		t.Fatal("unreadable profile banned")
+	}
+}
+
+// A blacklisted newcomer is banned, the chat is told why, and nobody welcomes them, whichever of the service
+// message and the chat_member update reaches the bot first (or when only one of them does).
+func TestJoinBlacklistSaysWhyAndDoesNotGreet(t *testing.T) {
+	core.MemberWait = 0
+	t.Cleanup(func() { core.MemberWait = 3 * time.Second })
+	e := setup2(t)
+	e.Send(Msg{Chat: chat, From: alice, Text: "/setwelcome Hello {first}"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/blacklistname free crypto"})
+	greeted := func() bool {
+		for _, s := range sent(e) {
+			if strings.Contains(s, "Hello") {
+				return true
+			}
+		}
+		return false
+	}
+	told := func(name string) int {
+		n := 0
+		for _, s := range sent(e) {
+			if strings.Contains(s, "Banned") && strings.Contains(s, name) && strings.Contains(s, "join blacklist") && strings.Contains(s, "<code>free crypto</code>") && strings.Contains(s, "name") {
+				n++
+			}
+		}
+		return n
+	}
+
+	// the service message first, then the update
+	p := Person{ID: 801, Name: "Free Crypto One"}
+	e.Fake.Reset()
+	e.Send(joinOf(p, p))
+	memberUpdate(e, p, p, "left", "member")
+	if len(e.Fake.Calls("banChatMember")) != 1 || told("Free Crypto One") != 1 || greeted() {
+		t.Fatalf("service first: bans %d, told %d, greeted %v: %q", len(e.Fake.Calls("banChatMember")), told("Free Crypto One"), greeted(), sent(e))
+	}
+
+	// the update first, then the service message
+	p = Person{ID: 802, Name: "Free Crypto Two"}
+	e.Fake.Reset()
+	memberUpdate(e, p, p, "left", "member")
+	e.Send(joinOf(p, p))
+	if len(e.Fake.Calls("banChatMember")) != 1 || told("Free Crypto Two") != 1 || greeted() || deleted(e) != 1 {
+		t.Fatalf("update first: bans %d, told %d, greeted %v, deleted %d: %q", len(e.Fake.Calls("banChatMember")), told("Free Crypto Two"), greeted(), deleted(e), sent(e))
+	}
+
+	// only the update (no service message in this chat)
+	p = Person{ID: 803, Name: "Free Crypto Three"}
+	e.Fake.Reset()
+	memberUpdate(e, p, p, "left", "member")
+	if len(e.Fake.Calls("banChatMember")) != 1 || told("Free Crypto Three") != 1 || greeted() {
+		t.Fatalf("update only: bans %d, told %d, greeted %v: %q", len(e.Fake.Calls("banChatMember")), told("Free Crypto Three"), greeted(), sent(e))
+	}
+
+	// added by an admin: exempt, and greeted as usual
+	p = Person{ID: 804, Name: "Free Crypto Four"}
+	e.Fake.Reset()
+	memberUpdate(e, p, alice, "left", "member")
+	if len(e.Fake.Calls("banChatMember")) != 0 || !greeted() {
+		t.Fatalf("exempt: bans %d, greeted %v: %q", len(e.Fake.Calls("banChatMember")), greeted(), sent(e))
 	}
 }

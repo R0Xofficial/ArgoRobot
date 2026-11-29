@@ -51,3 +51,38 @@ func (a *App) NoServiceMessage(kind string, chatID, userID int64) bool {
 	defer a.marks.mu.Unlock()
 	return !a.marks.m[memberKey{kind, chatID, userID}].After(arrived.Add(-memberWindow))
 }
+
+// joinBlockedFor is how long a newcomer the join blacklist has banned stays marked, for the greetings and the captcha.
+const joinBlockedFor = 30 * time.Second
+
+// TryBlockJoin records that the join blacklist deals with this newcomer, and says whether this is the first time:
+// the service message and the chat_member update of the same join both reach the blacklist, and only one of them
+// may ban the person and say why.
+func (a *App) TryBlockJoin(chatID, userID int64) bool {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	if a.marks.m == nil || len(a.marks.m) > memberMax {
+		a.marks.m = map[memberKey]time.Time{}
+	}
+	key := memberKey{"blocked", chatID, userID}
+	if at, ok := a.marks.m[key]; ok && time.Since(at) < joinBlockedFor {
+		return false
+	}
+	a.marks.m[key] = time.Now()
+	return true
+}
+
+// UndoBlockJoin forgets the mark of a ban that did not happen.
+func (a *App) UndoBlockJoin(chatID, userID int64) {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	delete(a.marks.m, memberKey{"blocked", chatID, userID})
+}
+
+// JoinBlocked tells whether the join blacklist has just banned this newcomer (there is nobody to greet or test).
+func (a *App) JoinBlocked(chatID, userID int64) bool {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	at, ok := a.marks.m[memberKey{"blocked", chatID, userID}]
+	return ok && time.Since(at) < joinBlockedFor
+}

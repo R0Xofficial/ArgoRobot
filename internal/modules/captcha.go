@@ -281,7 +281,7 @@ func cmdCaptchamode(c *core.Ctx) error {
 	if !captchaBegin(c, true) {
 		return nil
 	}
-	if arg == "text2" && !core.CaptchaPictureWorks() {
+	if (arg == "text2" || arg == "math2") && !core.CaptchaPictureWorks() {
 		c.Say(c.T("captcha.i_can_t_draw_pictures_on"))
 		return nil
 	}

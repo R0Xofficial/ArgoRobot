@@ -458,7 +458,7 @@ func onJoin(c *core.Ctx) error {
 	for _, user := range m.NewChatMembers {
 		// Bots are not greeted, and a globally banned user (in a chat that removes them) or one a raid took away is
 		// about to be removed.
-		if user.IsBot || user.Id == c.Bot.Id || c.BanApplies(m.Chat.Id, user.Id) || c.App.RaidWasRemoved(m.Chat.Id, user.Id) {
+		if user.IsBot || user.Id == c.Bot.Id || c.BanApplies(m.Chat.Id, user.Id) || c.App.RaidWasRemoved(m.Chat.Id, user.Id) || c.App.JoinBlocked(m.Chat.Id, user.Id) {
 			continue
 		}
 		people = append(people, user)
@@ -549,7 +549,7 @@ func memberJoined(c *core.Ctx, e *gotgbot.ChatMemberUpdated, user *gotgbot.User)
 	if logging {
 		logMember(c, e.Chat, "JOINED", user)
 	}
-	if !greeting || c.BanApplies(e.Chat.Id, user.Id) || c.App.RaidWasRemoved(e.Chat.Id, user.Id) {
+	if !greeting || c.BanApplies(e.Chat.Id, user.Id) || c.App.RaidWasRemoved(e.Chat.Id, user.Id) || c.App.JoinBlocked(e.Chat.Id, user.Id) {
 		return nil
 	}
 	c.HoldCaptcha(e.Chat, user, 0, 0)

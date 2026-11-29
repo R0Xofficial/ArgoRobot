@@ -14,7 +14,7 @@ import (
 // The tests of a captcha.
 
 // Captcha modes.
-var CaptchaModes = []string{"button", "math", "text", "text2"}
+var CaptchaModes = []string{"button", "math", "math2", "text", "text2"}
 
 const (
 	captchaCodeLength = 5
@@ -40,7 +40,7 @@ func MakeCaptcha(mode string, rng *rand.Rand) CaptchaTest {
 		}
 	}
 	switch mode {
-	case "math":
+	case "math", "math2":
 		kind := "+-x"[intn(0, 2)]
 		var a, b, result int
 		switch kind {
@@ -117,6 +117,13 @@ var glyphs = map[byte][7]string{
 	'X': {"10001", "10001", "01010", "00100", "01010", "10001", "10001"},
 	'Y': {"10001", "10001", "01010", "00100", "00100", "00100", "00100"},
 	'Z': {"11111", "00001", "00010", "00100", "01000", "10000", "11111"},
+	'0': {"01110", "10001", "10011", "10101", "11001", "10001", "01110"},
+	'1': {"00100", "01100", "00100", "00100", "00100", "00100", "01110"},
+	'+': {"00000", "00100", "00100", "11111", "00100", "00100", "00000"},
+	'-': {"00000", "00000", "00000", "11111", "00000", "00000", "00000"},
+	'x': {"00000", "10001", "01010", "00100", "01010", "10001", "00000"},
+	'=': {"00000", "00000", "11111", "00000", "11111", "00000", "00000"},
+	'?': {"01110", "10001", "00001", "00010", "00100", "00000", "00100"},
 	'2': {"01110", "10001", "00001", "00010", "00100", "01000", "11111"},
 	'3': {"11110", "00001", "00001", "01110", "00001", "00001", "11110"},
 	'4': {"00010", "00110", "01010", "10010", "11111", "00010", "00010"},
@@ -135,6 +142,11 @@ func glyphCoverage(rows [7]string, u, v float64) bool {
 	x, y := int(u*5), int(v*7)
 	// Rounded-off dots: only the middle of each dot is ink, so the letters read as one stroke when large.
 	return rows[y][x] == '1'
+}
+
+// MathPicture draws the sum of a math2 test ("17 × 5 = ?") as a PNG.
+func MathPicture(question string, rng *rand.Rand) []byte {
+	return CaptchaPicture(strings.NewReplacer(" ", "", "×", "x").Replace(question), rng)
 }
 
 // CaptchaPicture draws the code as a PNG: tilted letters on a noisy background. A nil rng uses the default source.

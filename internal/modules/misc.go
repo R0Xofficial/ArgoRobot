@@ -144,26 +144,65 @@ func (m helpModule) visibleSections(role core.Role) []numbered {
 	return out
 }
 
-type detail struct{ usage, description, who string }
+// A page lists its commands in groups by who may use them: "Commands:" is for everyone, the others for admins, the
+// chat owner, the federation's admins and owner and the bot's staff.
+var commandGroups = []struct{ key, tag string }{
+	{"everyone", "misc.group_commands"},
+	{"admins", "misc.group_admin_commands"},
+	{"chat_owner", "misc.group_chat_owner_commands"},
+	{"fed_admins", "misc.group_fed_admin_commands"},
+	{"fed_owner", "misc.group_fed_owner_commands"},
+	{"support", "misc.group_support_commands"},
+	{"sudo", "misc.group_sudo_commands"},
+	{"developer", "misc.group_developer_commands"},
+	{"owner", "misc.group_owner_commands"},
+}
 
-// detailed is entries with who may use each: only the commands of the section, or (no section) those that have none.
+// groupOf is the index in commandGroups of an entry: the staff role it needs, or else who its label says may use it.
+func (m helpModule) groupOf(e core.HelpEntry) int {
+	key := "everyone"
+	switch {
+	case e.MinRole > 0:
+		key = map[core.Role]string{core.Support: "support", core.Sudo: "sudo", core.Developer: "developer", core.Owner: "owner"}[core.Role(e.MinRole)]
+	default:
+		label := e.Label
+		if label == "" {
+			label = m.help.Who
+		}
+		switch label {
+		case "common.admins":
+			key = "admins"
+		case "common.chat_owner":
+			key = "chat_owner"
+		case "federations.fed_admins":
+			key = "fed_admins"
+		case "federations.owner":
+			key = "fed_owner"
+		}
+	}
+	for i, g := range commandGroups {
+		if g.key == key {
+			return i
+		}
+	}
+	return 0
+}
+
+type detail struct {
+	usage, description string
+	group              int
+}
+
+// detailed is entries, the commands of everyone first: only the commands of the section, or (no section) those that have none.
 func (m helpModule) detailed(c *core.Ctx, role core.Role, section string) []detail {
 	var out []detail
 	for _, e := range m.entries(role) {
 		if e.Section != section {
 			continue
 		}
-		label := e.Label
-		if label == "" && e.MinRole > 0 {
-			title := core.Role(e.MinRole).String()
-			out = append(out, detail{e.Usage, e.Description, c.T("help_index.and_up", core.V{"title": title})})
-			continue
-		}
-		if label == "" {
-			label = m.help.Who
-		}
-		out = append(out, detail{e.Usage, e.Description, label})
+		out = append(out, detail{e.Usage, e.Description, m.groupOf(e)})
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].group < out[j].group })
 	return out
 }
 
@@ -239,6 +278,34 @@ func paragraphs(s string) string {
 
 type extraPage struct{ label, html string }
 
+// block is the text of one command and the group of commands it belongs to.
+type block struct {
+	group int
+	text  string
+}
+
+// renderBlocks writes the commands under the title of their group; a group that goes on after a page break gets its
+// title again.
+func renderBlocks(c *core.Ctx, items []block) string {
+	var out []string
+	last := -1
+	if len(items) > 0 && items[0].group < 0 { // no groups: a plain list
+		texts := make([]string, len(items))
+		for i, b := range items {
+			texts[i] = b.text
+		}
+		return strings.Join(texts, "\n\n")
+	}
+	for _, b := range items {
+		if b.group != last {
+			out = append(out, "<b>"+c.T(commandGroups[b.group].tag)+"</b>", "")
+			last = b.group
+		}
+		out = append(out, b.text, "")
+	}
+	return strings.TrimRight(strings.Join(out, "\n"), "\n")
+}
+
 // helpParts is the page of one module and the extra pages behind its buttons. The page says what the module is, then
 // lists the commands this person may use. A module with sections shows the commands that belong to none here, and a
 // page per section. A page that gets long keeps its notes behind buttons, and its commands too when they alone are
@@ -263,10 +330,16 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 			head = append(head, "", paragraphs(c.T(m.help.About)))
 		}
 	}
-	var blocks []string
+	// A module with sections has its buttons to tell the commands apart: its pages are one plain list.
+	grouped := len(names) == 0
+	var blocks []block
 	for _, d := range m.detailed(c, role, chosen) {
 		line := "<code>" + text.Esc(d.usage) + "</code>"
-		blocks = append(blocks, line+"\n"+text.EscCode(c.T(d.description)))
+		group := d.group
+		if !grouped {
+			group = -1
+		}
+		blocks = append(blocks, block{group, line + "\n" + text.EscCode(c.T(d.description))})
 	}
 	var hint []string
 	if chosen == "" && len(m.visibleSections(role)) > 0 {
@@ -279,11 +352,14 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 			notes = append(notes, note{c.T(n.Title), c.T(n.Text)})
 		}
 	}
-	commands := func(items []string) []string {
+	commands := func(items []block) []string {
 		if len(items) == 0 {
 			return nil
 		}
-		return append([]string{"", "<b>" + c.T("misc.commands") + "</b>", ""}, strings.Split(strings.Join(items, "\n\n"), "\n")...)
+		if !grouped {
+			return append([]string{"", "<b>" + c.T("misc.commands") + "</b>", ""}, strings.Split(renderBlocks(c, items), "\n")...)
+		}
+		return append([]string{""}, strings.Split(renderBlocks(c, items), "\n")...)
 	}
 	concat := func(parts ...[]string) []string {
 		var out []string
@@ -309,10 +385,10 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 	if utf8.RuneCountInString(core2) <= mainLimit {
 		return core2, extra
 	}
-	var chunks [][]string
-	var current []string
+	var chunks [][]block
+	var current []block
 	for _, b := range blocks {
-		if len(current) > 0 && utf8.RuneCountInString(strings.Join(append(append([]string{}, current...), b), "\n\n")) > partLimit {
+		if len(current) > 0 && utf8.RuneCountInString(renderBlocks(c, append(append([]block{}, current...), b))) > partLimit {
 			chunks = append(chunks, current)
 			current = nil
 		}
@@ -327,7 +403,7 @@ func helpParts(c *core.Ctx, m helpModule, role core.Role, section int) (string, 
 		if len(chunks) != 1 {
 			label = c.T("misc.commands_2", core.V{"number": i + 1})
 		}
-		pages = append(pages, extraPage{label, opening + " - " + label + "</b>\n\n" + strings.Join(chunk, "\n\n")})
+		pages = append(pages, extraPage{label, opening + " - " + label + "</b>\n\n" + renderBlocks(c, chunk)})
 	}
 	return strings.Join(concat(head, hint), "\n"), append(pages, extra...)
 }

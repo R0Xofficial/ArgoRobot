@@ -21,13 +21,14 @@ import (
 // Captchas for new members (the commands are in modules/captcha.go).
 //
 // A chat that turned captchas on (/captcha on) mutes everybody who joins until they pass a test. The test is one of
-// four kinds (/captchamode):
+// five kinds (/captchamode):
 //
 //	button  press one button
 //	math    pick the answer to a small sum from six buttons
 //	text    the code is written in the message; its characters sit scrambled on buttons and must be pressed in the
 //	        order of the code
-//	text2   the same, but the code is a picture
+//	math2   the same, but the sum is a picture
+//	text2   the same as text, but the code is a picture
 //
 // When the chat uses join requests, the test is sent to the person privately and the request is approved once they
 // pass it. Optionally (/captcharules) they must then accept the rules.
@@ -190,6 +191,17 @@ func (a *App) CaptchaActive(ctx context.Context, chatID int64) *CaptchaSettings 
 	return &s
 }
 
+// isPictureMode: the modes whose test is a picture.
+func isPictureMode(mode string) bool { return mode == "text2" || mode == "math2" }
+
+// captchaImage is the picture of a test: the code of text2, the sum of math2.
+func captchaImage(r *CaptchaRow) []byte {
+	if r.Mode == "math2" {
+		return MathPicture(r.Question, nil)
+	}
+	return CaptchaPicture(r.Answer, nil)
+}
+
 // CaptchaPictureWorks tells whether the picture captcha can be drawn. It always can here.
 func CaptchaPictureWorks() bool { return len(CaptchaPicture("AB2", nil)) > 0 }
 
@@ -281,6 +293,8 @@ func (c *Ctx) captchaBody(r *CaptchaRow) string {
 		task = c.T("captchas.press_the_button_below")
 	case "math":
 		task = c.T("captchas.solve_this_and_press_the_answer", V{"question": text.Esc(r.Question)})
+	case "math2":
+		task = c.T("captchas.solve_the_sum_in_the_picture")
 	default:
 		layout := []rune(r.Layout)
 		var typed []rune
@@ -324,7 +338,7 @@ func (c *Ctx) captchaKeyboard(r *CaptchaRow, buttonText *string) gotgbot.InlineK
 	}
 	var buttons []gotgbot.InlineKeyboardButton
 	perRow := 5
-	if r.Mode == "math" {
+	if r.Mode == "math" || r.Mode == "math2" {
 		for i, option := range strings.Split(r.Layout, ",") {
 			buttons = append(buttons, cb(option, i))
 		}
@@ -363,6 +377,19 @@ func (c *Ctx) editCaptchaMessage(r *CaptchaRow, msg string, kb *gotgbot.InlineKe
 		_, _, err = c.Bot.EditMessageTextWithContext(c.Ctx, o)
 	}
 	return err
+}
+
+// replaceCaptchaPicture shows the new sum of a math2 test: the picture is changed, not only the text under it.
+func (c *Ctx) replaceCaptchaPicture(r *CaptchaRow, buttonText *string) {
+	kb := c.captchaKeyboard(r, buttonText)
+	media := gotgbot.InputMediaPhoto{
+		Media:     gotgbot.InputFileByReader("captcha.png", bytes.NewReader(captchaImage(r))),
+		Caption:   c.captchaBody(r),
+		ParseMode: parseHTML,
+	}
+	if _, _, err := c.Bot.EditMessageMediaWithContext(c.Ctx, media, &gotgbot.EditMessageMediaOpts{ChatId: r.MessageChatID, MessageId: r.MessageID, ReplyMarkup: kb}); err != nil {
+		slog.Info("Could not change the picture of a captcha", "message", r.MessageID, "err", err)
+	}
 }
 
 // showCaptcha brings the message up to date with the row.
@@ -449,8 +476,8 @@ func (c *Ctx) insertCaptcha(chat gotgbot.Chat, user *gotgbot.User, kind string, 
 	if !inList(CaptchaModes, mode) {
 		mode = "button"
 	}
-	if mode == "text2" && !CaptchaPictureWorks() {
-		mode = "text"
+	if isPictureMode(mode) && !CaptchaPictureWorks() {
+		mode = map[string]string{"text2": "text", "math2": "math"}[mode]
 	}
 	test := MakeCaptcha(mode, nil)
 	now := time.Now().UTC()
@@ -497,9 +524,9 @@ func (c *Ctx) presentCaptcha(r *CaptchaRow, cfg *CaptchaSettings) bool {
 	msg, kb := c.captchaBody(r), c.captchaKeyboard(r, cfg.ButtonText)
 	var sent *gotgbot.Message
 	var err error
-	if r.Mode == "text2" {
+	if isPictureMode(r.Mode) {
 		sent, err = c.Bot.SendPhotoWithContext(c.Ctx, r.MessageChatID,
-			gotgbot.InputFileByReader("captcha.png", bytes.NewReader(CaptchaPicture(r.Answer, nil))),
+			gotgbot.InputFileByReader("captcha.png", bytes.NewReader(captchaImage(r))),
 			&gotgbot.SendPhotoOpts{Caption: msg, ParseMode: parseHTML, ReplyMarkup: kb})
 	} else {
 		sent, err = c.Bot.SendMessageWithContext(c.Ctx, r.MessageChatID, msg, &gotgbot.SendMessageOpts{ParseMode: parseHTML, ReplyMarkup: kb})
@@ -508,7 +535,7 @@ func (c *Ctx) presentCaptcha(r *CaptchaRow, cfg *CaptchaSettings) bool {
 		slog.Info("Could not send a captcha", "to", r.MessageChatID, "err", err)
 		return false
 	}
-	isPhoto := r.Mode == "text2"
+	isPhoto := isPictureMode(r.Mode)
 	_, _ = c.App.DB.Exec(c.Ctx, "UPDATE captcha_pending SET message_id = $2, is_photo = $3 WHERE id = $1", r.ID, sent.MessageId, isPhoto)
 	r.MessageID, r.IsPhoto = sent.MessageId, isPhoto
 	return true
@@ -689,8 +716,8 @@ func (c *Ctx) HoldCaptcha(chat gotgbot.Chat, user *gotgbot.User, joinMessageID i
 	if cfg == nil || !c.WelcomeAvailable(chat.Id) || c.captchaExempt(chat.Id, user) {
 		return false
 	}
-	if c.App.RaidWasRemoved(chat.Id, user.Id) {
-		return false // a raid took them away: nobody to test
+	if c.App.RaidWasRemoved(chat.Id, user.Id) || c.App.JoinBlocked(chat.Id, user.Id) {
+		return false // a raid or the join blacklist took them away: nobody to test
 	}
 	if c.BanApplies(chat.Id, user.Id) {
 		return false // being banned: muting them now would undo the ban
@@ -865,16 +892,20 @@ func (c *Ctx) PressCaptcha(r *CaptchaRow, index int, user *gotgbot.User) string 
 			return c.T("captchas.you_re_verified_welcome")
 		}
 		return ""
-	case "math":
+	case "math", "math2":
 		options := strings.Split(r.Layout, ",")
 		if index >= 0 && index < len(options) && options[index] == r.Answer {
 			c.afterTest(r, &cfg, user)
 			return ""
 		}
-		fresh := MakeCaptcha("math", nil)
+		fresh := MakeCaptcha(r.Mode, nil)
 		_, _ = c.App.DB.Exec(c.Ctx, "UPDATE captcha_pending SET question = $2, answer = $3, layout = $4 WHERE id = $1", r.ID, fresh.Question, fresh.Answer, fresh.Layout)
 		r.Question, r.Answer, r.Layout = fresh.Question, fresh.Answer, fresh.Layout
-		c.showCaptcha(r, cfg.ButtonText)
+		if r.Mode == "math2" {
+			c.replaceCaptchaPicture(r, cfg.ButtonText)
+		} else {
+			c.showCaptcha(r, cfg.ButtonText)
+		}
 		return c.T("captchas.wrong_here_s_a_new_one")
 	}
 

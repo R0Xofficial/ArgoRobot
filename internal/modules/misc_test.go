@@ -196,3 +196,51 @@ func TestHelpKeepsCodeExamples(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// A help page lists the commands in groups by who may use them: "Commands:" for everyone first, then the commands
+// of admins, the chat owner and the staff.
+func TestHelpGroupsCommandsByWho(t *testing.T) {
+	e := setup2(t)
+	if err := e.App.SetRole(e.Ctx(), sudo.ID, core.Sudo, 0, sudo.Name, ""); err != nil {
+		t.Fatal(err)
+	}
+	e.Send(private(bob, "/help gbans"))
+	got := lastText(t, e)
+	contains(t, got, "<b>Commands:</b>\n\n<code>/gstat [user]</code>")
+	contains(t, got, "<b>Chat Owner Commands:</b>")
+	for _, hidden := range []string{"Support Commands", "Sudo Commands"} {
+		if strings.Contains(got, hidden) {
+			t.Fatalf("a member sees %q", hidden)
+		}
+	}
+	e.Send(private(sudo, "/help gbans"))
+	got = lastText(t, e)
+	order := []string{"<b>Commands:</b>", "<b>Chat Owner Commands:</b>", "<b>Support Commands:</b>", "<b>Sudo Commands:</b>"}
+	last := -1
+	for _, h := range order {
+		i := strings.Index(got, h)
+		if i < 0 || i < last {
+			t.Fatalf("%q missing or out of order in:\n%s", h, got)
+		}
+		last = i
+	}
+	contains(t, got, "<b>Support Commands:</b>\n\n<code>/gban &lt;user&gt; &lt;reason&gt;</code>")
+}
+
+// A module with sections (federations) has buttons to tell its commands apart, so its pages stay a plain list.
+func TestHelpSectionsAreNotGrouped(t *testing.T) {
+	e := setup2(t)
+	e.Send(private(bob, "/help federations"))
+	if got := lastText(t, e); strings.Contains(got, "Commands:</b>") {
+		t.Fatalf("a module with sections is grouped:\n%s", got)
+	}
+	e.Fake.Reset()
+	e.PressOn(bob.ID, "private", 5, bob, "help:section:federations:0")
+	c := e.Fake.Calls("editMessageText")
+	if len(c) != 1 || !strings.Contains(c[0].P["text"], "<code>/") {
+		t.Fatalf("section page: %+v", c)
+	}
+	if strings.Contains(c[0].P["text"], "Commands:</b>") {
+		t.Fatalf("a section page is grouped:\n%s", c[0].P["text"])
+	}
+}

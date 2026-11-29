@@ -516,3 +516,66 @@ func TestCaptchaJoinRequest(t *testing.T) {
 		t.Fatalf("declined: %+v", c)
 	}
 }
+
+// math2 is the sum of math as a picture: the question is not in the text, a wrong answer brings a new picture, the
+// right one lets the person in.
+func TestCaptchaMathPicture(t *testing.T) {
+	if png := core.MathPicture("17 × 5 = ?", nil); len(png) < 1000 || string(png[1:4]) != "PNG" {
+		t.Fatalf("no picture: %d bytes", len(png))
+	}
+	e := setup2(t)
+	e.Send(Msg{Chat: chat, From: alice, Text: "/captcha on"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/captchamode math2"})
+	contains(t, lastText(t, e), "math2")
+	e.Send(Msg{Chat: chat, From: alice, Text: "/captchamode nonsense"})
+	contains(t, lastText(t, e), "math2")
+	newMember(e, carol)
+	e.Send(joinMsg(carol))
+	mute(e, carol)
+	e.Fake.Reset()
+	if note := appCtx(e).OpenCaptchaInPrivate(&gotgbot.User{Id: carol.ID, FirstName: carol.Name}, chat, carol.ID); note != "" {
+		t.Fatal(note)
+	}
+	first := lastCall(e, "sendPhoto")
+	row, _ := e.App.CaptchaFind(e.Ctx(), chat, carol.ID)
+	if !row.IsPhoto || row.Mode != "math2" || len(callbackData(first)) != 6 {
+		t.Fatalf("a picture with six answers: %+v %v", row, callbackData(first))
+	}
+	contains(t, first.P["caption"], "picture")
+	if strings.Contains(first.P["caption"], row.Question) || strings.Contains(first.P["caption"], "= ?") {
+		t.Fatalf("the sum is in the text: %q", first.P["caption"])
+	}
+	options := strings.Split(row.Layout, ",")
+	wrong := 0
+	for i, o := range options {
+		if o != row.Answer {
+			wrong = i
+			break
+		}
+	}
+	e.Fake.Reset()
+	pressIn(e, carol.ID, "private", carol, fmt.Sprintf("cap:%d:%d", row.ID, wrong))
+	contains(t, lastCall(e, "answerCallbackQuery").P["text"], "new one")
+	if len(e.Fake.Calls("editMessageMedia")) != 1 {
+		t.Fatalf("the picture is replaced: %+v", e.Fake.Calls("editMessageMedia"))
+	}
+	row2, _ := e.App.CaptchaFind(e.Ctx(), chat, carol.ID)
+	if row2.Question == "" || row2.Mode != "math2" {
+		t.Fatalf("a new sum: %+v", row2)
+	}
+	// the right answer: through
+	options = strings.Split(row2.Layout, ",")
+	right := 0
+	for i, o := range options {
+		if o == row2.Answer {
+			right = i
+		}
+	}
+	e.Fake.Reset()
+	pressIn(e, carol.ID, "private", carol, fmt.Sprintf("cap:%d:%d", row2.ID, right))
+	if _, err := e.App.CaptchaFind(e.Ctx(), chat, carol.ID); err == nil {
+		if r, _ := e.App.CaptchaFind(e.Ctx(), chat, carol.ID); r != nil {
+			t.Fatalf("still pending: %+v", r)
+		}
+	}
+}

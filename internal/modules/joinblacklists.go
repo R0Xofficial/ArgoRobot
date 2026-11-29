@@ -20,6 +20,7 @@ const maxShownJoin = 20
 var joinLabels = map[string]string{"name": "Names", "username": "Usernames", "bio": "Bios", "channel": "Channels"}
 
 func registerJoinBlacklists(r *core.Router) {
+	r.WatchMembers(-40, "joinblacklists:member", watchJoinBlacklistMember)
 	r.Watch(-40, "joinblacklists", watchJoinBlacklist) // before the greetings (which would welcome a spammer), after the global bans
 	r.Command(cmdJoinBlacklists, "joinblacklists", "joinblacklist")
 	for _, kind := range core.JoinKinds {
@@ -209,15 +210,36 @@ func profileMatch(c *core.Ctx, chatID int64, user *gotgbot.User) (string, string
 }
 
 // joinExempt: bots, immune accounts, the bot's staff, approved users, chat admins and people an admin added.
-func joinExempt(c *core.Ctx, m *gotgbot.Message, user *gotgbot.User) bool {
-	chatID := m.Chat.Id
+func joinExempt(c *core.Ctx, chatID int64, user, from *gotgbot.User) bool {
 	if user.IsBot || core.IsImmune(user.Id) || c.App.GetRole(c.Ctx, user.Id) != core.NoRole {
 		return true
 	}
 	if ok, _ := c.App.IsApproved(c.Ctx, chatID, user.Id); ok || c.IsChatAdmin(chatID, user.Id) {
 		return true
 	}
-	return m.From != nil && m.From.Id != user.Id && c.IsChatAdmin(chatID, m.From.Id)
+	return from != nil && from.Id != user.Id && c.IsChatAdmin(chatID, from.Id)
+}
+
+// blockJoiner bans a newcomer whose profile is blacklisted and tells the chat why. The service message and the
+// chat_member update of one join both come here; only the first does anything. It says whether the person is
+// (or has just been) banned.
+func blockJoiner(c *core.Ctx, chatID int64, user *gotgbot.User, kind, trigger string) bool {
+	if !c.App.TryBlockJoin(chatID, user.Id) {
+		return true
+	}
+	if _, err := c.Punish(chatID, user.Id, "ban", 0); err != nil {
+		c.App.UndoBlockJoin(chatID, user.Id)
+		slog.Info("Join blacklist: could not ban", "user", user.Id, "chat", chatID, "err", err)
+		return false
+	}
+	c.App.MarkMember("join", chatID, user.Id) // the update of this join must not greet them
+	slog.Info("Join blacklist: banned", "user", user.Id, "chat", chatID, "kind", kind, "trigger", trigger)
+	_ = c.SayTo(chatID, c.T("joinblacklists.banned_for_the_profile", core.V{
+		"user":    text.UserLink(user.Id, core.FullName(user)),
+		"kind":    c.T("joinblacklists.kind." + kind),
+		"trigger": text.Esc(trigger),
+	}))
+	return true
 }
 
 func watchJoinBlacklist(c *core.Ctx) (bool, error) {
@@ -229,35 +251,42 @@ func watchJoinBlacklist(c *core.Ctx) (bool, error) {
 	if patterns, _ := c.App.JoinPatterns(c.Ctx, chatID); len(patterns) == 0 {
 		return false, nil
 	}
-	type hit struct {
-		user          *gotgbot.User
-		kind, trigger string
-	}
-	var found []hit
+	banned := false
 	for i := range m.NewChatMembers {
 		u := &m.NewChatMembers[i]
 		if u.IsBot || u.Id == c.Bot.Id {
 			continue
 		}
-		if kind, trigger := profileMatch(c, chatID, u); kind != "" && !joinExempt(c, m, u) {
-			found = append(found, hit{u, kind, trigger})
+		if kind, trigger := profileMatch(c, chatID, u); kind != "" && !joinExempt(c, chatID, u, m.From) {
+			if blockJoiner(c, chatID, u, kind, trigger) {
+				banned = true
+			}
 		}
 	}
-	if len(found) == 0 {
+	if !banned {
 		return false, nil
 	}
-	banned := false
-	for _, h := range found {
-		if _, err := c.Punish(chatID, h.user.Id, "ban", 0); err != nil {
-			slog.Info("Join blacklist: could not ban", "user", h.user.Id, "chat", chatID, "err", err)
-			continue
-		}
-		banned = true
-		slog.Info("Join blacklist: banned", "user", h.user.Id, "chat", chatID, "kind", h.kind, "trigger", h.trigger)
-	}
-	if banned { // the greetings handler never sees this message
-		_, _ = c.Bot.DeleteMessageWithContext(c.Ctx, chatID, m.MessageId, nil)
-		c.ServiceGone = true
-	}
+	_, _ = c.Bot.DeleteMessageWithContext(c.Ctx, chatID, m.MessageId, nil) // the greetings handler never sees this message
+	c.ServiceGone = true
 	return true, nil
+}
+
+// watchJoinBlacklistMember is the same check for a join that only the chat_member update tells about (a big group,
+// or one whose member list is hidden, sends no service message), and for the update that comes before the message.
+func watchJoinBlacklistMember(c *core.Ctx, e *gotgbot.ChatMemberUpdated) (bool, error) {
+	if !isGroup(e.Chat.Type) {
+		return false, nil
+	}
+	old, now := e.OldChatMember.MergeChatMember(), e.NewChatMember.MergeChatMember()
+	if memberPresent(old) || !memberPresent(now) || now.Status == "creator" || now.User.IsBot || now.User.Id == c.Bot.Id {
+		return false, nil
+	}
+	if patterns, _ := c.App.JoinPatterns(c.Ctx, e.Chat.Id); len(patterns) == 0 {
+		return false, nil
+	}
+	user := &now.User
+	if kind, trigger := profileMatch(c, e.Chat.Id, user); kind != "" && !joinExempt(c, e.Chat.Id, user, &e.From) {
+		blockJoiner(c, e.Chat.Id, user, kind, trigger)
+	}
+	return false, nil
 }
