@@ -86,3 +86,35 @@ func (a *App) JoinBlocked(chatID, userID int64) bool {
 	at, ok := a.marks.m[memberKey{"blocked", chatID, userID}]
 	return ok && time.Since(at) < joinBlockedFor
 }
+
+// quietLeaveFor is how long the "X removed Y" service message of a silent ban is expected after the ban.
+const quietLeaveFor = 30 * time.Second
+
+// QuietLeave records that a silent ban is removing this person: the service message that says so is deleted.
+func (a *App) QuietLeave(chatID, userID int64) {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	if a.marks.m == nil || len(a.marks.m) > memberMax {
+		a.marks.m = map[memberKey]time.Time{}
+	}
+	a.marks.m[memberKey{"quietleave", chatID, userID}] = time.Now()
+}
+
+// UndoQuietLeave forgets the mark of a ban that did not happen.
+func (a *App) UndoQuietLeave(chatID, userID int64) {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	delete(a.marks.m, memberKey{"quietleave", chatID, userID})
+}
+
+// TakeQuietLeave says whether a silent ban just removed this person (once: the mark is used up).
+func (a *App) TakeQuietLeave(chatID, userID int64) bool {
+	a.marks.mu.Lock()
+	defer a.marks.mu.Unlock()
+	key := memberKey{"quietleave", chatID, userID}
+	at, ok := a.marks.m[key]
+	if ok {
+		delete(a.marks.m, key)
+	}
+	return ok && time.Since(at) < quietLeaveFor
+}

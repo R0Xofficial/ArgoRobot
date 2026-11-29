@@ -588,3 +588,26 @@ func TestUnexpectedErrorReportIsAFile(t *testing.T) {
 		t.Errorf("a different error should be reported: %d", n)
 	}
 }
+
+// A silent ban leaves no trace: the "X removed Y" service message goes too, whatever /cleanservice says. A plain ban
+// and a person who just left keep theirs.
+func TestSilentBanDeletesTheServiceMessage(t *testing.T) {
+	e := setup(t)
+	e.Send(Msg{Chat: chat, From: alice, Text: "/sban", Reply: reply(bob, "spam")})
+	e.Fake.Reset()
+	e.Send(leaveMsg(bob, alice))
+	if n := len(e.Fake.Calls("deleteMessage")); n != 1 {
+		t.Fatalf("the service message of a silent ban stays: %d deletions", n)
+	}
+	e.Fake.Reset()
+	e.Send(leaveMsg(bob, alice)) // the mark is used up
+	if n := len(e.Fake.Calls("deleteMessage")); n != 0 {
+		t.Fatalf("a later leave was deleted: %d", n)
+	}
+	e.Send(Msg{Chat: chat, From: alice, Text: "/ban", Reply: reply(carol, "x")})
+	e.Fake.Reset()
+	e.Send(leaveMsg(carol, alice))
+	if n := len(e.Fake.Calls("deleteMessage")); n != 0 {
+		t.Fatalf("a plain ban's service message was deleted: %d", n)
+	}
+}
