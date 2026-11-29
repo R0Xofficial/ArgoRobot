@@ -34,13 +34,15 @@ type CleanedChat struct {
 
 // CleanupResult is what one cleanup found.
 type CleanupResult struct {
-	Checked    int
-	Removed    []CleanedChat
-	Moved      int
-	Unverified int
-	Leftovers  []int64 // chats the bot was no longer in whose data was still lying around
-	Restored   int     // chats that have data but were missing from `chats` and are still there: recorded again
-	Feds       []DeletedFed
+	Checked     int // chats checked
+	Present     int // of them, chats the bot is still in
+	FedsChecked int // federations whose owner was checked
+	Removed     []CleanedChat
+	Moved       int
+	Unverified  int
+	Leftovers   []int64 // chats the bot was no longer in whose data was still lying around
+	Restored    int     // chats that have data but were missing from `chats` and are still there: recorded again
+	Feds        []DeletedFed
 }
 
 // DeletedFed is a federation removed because its owner's account no longer exists.
@@ -196,6 +198,7 @@ func (a *App) CleanDatabase(ctx context.Context) (*CleanupResult, error) {
 			}
 			result.Moved++
 		case statePresent:
+			result.Present++
 			if _, err := a.DB.Exec(ctx, "UPDATE chats SET bot_admin = $2, last_seen = now() WHERE chat_id = $1", row.ID, admin); err != nil {
 				return result, err
 			}
@@ -265,6 +268,7 @@ func (a *App) clearOrphanFeds(ctx context.Context, result *CleanupResult) error 
 			}
 			cr.Close()
 		}
+		result.FedsChecked++
 		if a.ownerDeleted(ctx, f.OwnerID, chats) {
 			if err := a.DeleteFed(ctx, f.ID); err != nil {
 				return err
@@ -362,23 +366,28 @@ func CleanupReport(r *CleanupResult, title string) string {
 	lines := []string{
 		"<b>" + text.Esc(title) + "</b>",
 		"",
-		fmt.Sprintf("Checked: <code>%d</code>", r.Checked),
-		fmt.Sprintf("Removed: <code>%d</code>", len(r.Removed)),
+		fmt.Sprintf("<b>Chats checked:</b> <code>%d</code>", r.Checked),
+		fmt.Sprintf("• the bot is still in: <code>%d</code>", r.Present),
+		fmt.Sprintf("• the bot is gone, data deleted: <code>%d</code>", len(r.Removed)),
 	}
-	if len(r.Feds) > 0 {
-		lines = append(lines, fmt.Sprintf("Federations deleted: <code>%d</code>", len(r.Feds)))
+	if r.Moved > 0 {
+		lines = append(lines, fmt.Sprintf("• moved to a new id (group upgraded): <code>%d</code>", r.Moved))
 	}
-	if len(r.Leftovers) > 0 {
-		lines = append(lines, fmt.Sprintf("Leftover data deleted for: <code>%d</code> chats", len(r.Leftovers)))
+	if r.Unverified > 0 {
+		lines = append(lines, fmt.Sprintf("• could not be verified, left alone: <code>%d</code>", r.Unverified))
 	}
+	lines = append(lines,
+		"",
+		fmt.Sprintf("<b>Federations checked:</b> <code>%d</code> (is the owner's account still there)", r.FedsChecked),
+		fmt.Sprintf("• owner's account deleted, federation deleted: <code>%d</code>", len(r.Feds)),
+		"",
+		fmt.Sprintf("<b>Data of chats the bot had already left:</b> <code>%d</code> deleted", len(r.Leftovers)),
+	)
 	if r.Restored > 0 {
 		lines = append(lines, fmt.Sprintf("Recorded again (the bot is still in them): <code>%d</code>", r.Restored))
 	}
-	if r.Moved > 0 {
-		lines = append(lines, fmt.Sprintf("Moved to a new id: <code>%d</code>", r.Moved))
-	}
-	if r.Unverified > 0 {
-		lines = append(lines, fmt.Sprintf("Could not be verified: <code>%d</code>", r.Unverified))
+	if len(r.Removed) == 0 && len(r.Feds) == 0 && len(r.Leftovers) == 0 {
+		lines = append(lines, "", "Nothing needed removing.")
 	}
 	if len(r.Removed) > 0 {
 		lines = append(lines, "", "<b>Removed chats:</b>")

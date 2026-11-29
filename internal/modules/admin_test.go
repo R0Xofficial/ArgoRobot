@@ -684,8 +684,8 @@ func TestCleanDatabase(t *testing.T) {
 	}
 	report := got[len(got)-1].P["text"]
 	contains(t, report, "<b>Database cleanup finished</b>")
-	contains(t, report, "Checked: <code>2</code>")
-	contains(t, report, "Removed: <code>1</code>")
+	contains(t, report, "Chats checked:</b> <code>2</code>")
+	contains(t, report, "data deleted: <code>1</code>")
 }
 
 func TestSpeedtest(t *testing.T) {
@@ -955,7 +955,7 @@ func TestCleanDatabaseDeletesFederationsOfDeletedOwners(t *testing.T) {
 	if len(report) == 0 {
 		t.Fatalf("no report: %q", sent(e))
 	}
-	contains(t, report[len(report)-1].P["text"], "Federations deleted: <code>1</code>")
+	contains(t, report[len(report)-1].P["text"], "federation deleted: <code>1</code>")
 	if f, _ := e.App.GetFed(e.Ctx(), id); f != nil {
 		t.Fatal("the federation of the deleted account is still there")
 	}
