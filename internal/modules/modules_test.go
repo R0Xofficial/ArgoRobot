@@ -276,7 +276,7 @@ func TestTargetsByMentionAndUsername(t *testing.T) {
 	// Unknown everywhere.
 	e.Fake.Reset()
 	e.Send(Msg{Chat: chat, From: alice, Text: "/ban @nobody_here"})
-	if got := lastText(t, e); !strings.Contains(got, "Could not find a user") {
+	if got := lastText(t, e); !strings.Contains(got, "I can't find anyone with that username") {
 		t.Errorf("expected the unknown-user hint, got %q", got)
 	}
 }

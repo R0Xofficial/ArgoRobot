@@ -127,7 +127,7 @@ func TestInfoGbanned(t *testing.T) {
 	contains(t, got, "<b>Chat Info</b>")
 	contains(t, got, "https://t.me/newsch")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/info 777777"})
-	contains(t, lastText(t, e), "control over that user")
+	contains(t, lastText(t, e), "I can't act on that user")
 }
 
 func TestLookups(t *testing.T) {
