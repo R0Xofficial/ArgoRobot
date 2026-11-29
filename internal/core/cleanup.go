@@ -12,7 +12,7 @@ import (
 	"argo/internal/text"
 )
 
-// Cleaning the stored chats.
+// Cleaning the database: the stored chats, the data they left behind, and federations whose owner is gone.
 //
 // A chat is dropped (together with everything kept for it) when the bot learns it was removed: right away from a
 // my_chat_member update, and by this cleanup that asks Telegram about every stored chat. It only removes a chat
@@ -40,6 +40,13 @@ type CleanupResult struct {
 	Unverified int
 	Leftovers  []int64 // chats the bot was no longer in whose data was still lying around
 	Restored   int     // chats that have data but were missing from `chats` and are still there: recorded again
+	Feds       []DeletedFed
+}
+
+// DeletedFed is a federation removed because its owner's account no longer exists.
+type DeletedFed struct {
+	ID, Name string
+	OwnerID  int64
 }
 
 // IsCleaning tells whether a cleanup is running.
@@ -161,9 +168,10 @@ func pause(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// CleanChats checks every stored chat and drops those the bot is no longer in. It returns nil when another cleanup
+// CleanDatabase checks every stored chat and drops those the bot is no longer in, clears what removed chats left
+// behind, and deletes the federations whose owner has deleted their account. It returns nil when another cleanup
 // is already running.
-func (a *App) CleanChats(ctx context.Context) (*CleanupResult, error) {
+func (a *App) CleanDatabase(ctx context.Context) (*CleanupResult, error) {
 	if !a.cleanup.TryLock() {
 		return nil, nil
 	}
@@ -198,7 +206,76 @@ func (a *App) CleanChats(ctx context.Context) (*CleanupResult, error) {
 			return result, ctx.Err()
 		}
 	}
-	return result, a.clearLeftovers(ctx, result)
+	if err := a.clearLeftovers(ctx, result); err != nil {
+		return result, err
+	}
+	return result, a.clearOrphanFeds(ctx, result)
+}
+
+// ownerDeleted says whether Telegram reports this account as deleted ("user is deactivated", or the name "Deleted
+// Account"). Only a definite answer counts: an owner the bot can't look up is not deleted as far as it knows.
+func (a *App) ownerDeleted(ctx context.Context, userID int64, chats []int64) bool {
+	// The owner talked to the bot to create the federation, so there is a private chat. Telegram refuses a message
+	// to a deleted account with "user is deactivated": a "typing" action shows nothing to anyone, and that answer is
+	// definite (a person who only blocked the bot gets a different one).
+	if _, err := a.Bot.SendChatActionWithContext(ctx, userID, "typing", nil); err != nil {
+		if tg := TgError(err); tg != nil && strings.Contains(strings.ToLower(tg.Description), "user is deactivated") {
+			return true
+		}
+	}
+	if chat, err := a.Bot.GetChatWithContext(ctx, userID, nil); err == nil {
+		return strings.EqualFold(strings.TrimSpace(chat.FirstName), "Deleted Account")
+	}
+	for _, id := range chats {
+		if cm, err := a.Bot.GetChatMemberWithContext(ctx, id, userID, nil); err == nil {
+			m := cm.MergeChatMember()
+			return m.User.FirstName != "" && strings.EqualFold(strings.TrimSpace(m.User.FirstName), "Deleted Account")
+		}
+	}
+	return false
+}
+
+// clearOrphanFeds deletes the federations whose owner's account was deleted (nobody can run them any more).
+func (a *App) clearOrphanFeds(ctx context.Context, result *CleanupResult) error {
+	rows, err := a.DB.Pool.Query(ctx, "SELECT fed_id, name, owner_id FROM federations ORDER BY created_at")
+	if err != nil {
+		return err
+	}
+	var feds []DeletedFed
+	for rows.Next() {
+		var f DeletedFed
+		if err := rows.Scan(&f.ID, &f.Name, &f.OwnerID); err != nil {
+			rows.Close()
+			return err
+		}
+		feds = append(feds, f)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, f := range feds {
+		var chats []int64
+		if cr, err := a.DB.Pool.Query(ctx, "SELECT chat_id FROM fed_chats WHERE fed_id = $1 LIMIT 3", f.ID); err == nil {
+			for cr.Next() {
+				var id int64
+				if cr.Scan(&id) == nil {
+					chats = append(chats, id)
+				}
+			}
+			cr.Close()
+		}
+		if a.ownerDeleted(ctx, f.OwnerID, chats) {
+			if err := a.DeleteFed(ctx, f.ID); err != nil {
+				return err
+			}
+			result.Feds = append(result.Feds, f)
+		}
+		if !pause(ctx, checkDelay) {
+			return ctx.Err()
+		}
+	}
+	return nil
 }
 
 // clearLeftovers asks Telegram about each chat whose data is left behind: a chat the bot is still in is recorded
@@ -288,6 +365,9 @@ func CleanupReport(r *CleanupResult, title string) string {
 		fmt.Sprintf("Checked: <code>%d</code>", r.Checked),
 		fmt.Sprintf("Removed: <code>%d</code>", len(r.Removed)),
 	}
+	if len(r.Feds) > 0 {
+		lines = append(lines, fmt.Sprintf("Federations deleted: <code>%d</code>", len(r.Feds)))
+	}
 	if len(r.Leftovers) > 0 {
 		lines = append(lines, fmt.Sprintf("Leftover data deleted for: <code>%d</code> chats", len(r.Leftovers)))
 	}
@@ -316,6 +396,12 @@ func CleanupReport(r *CleanupResult, title string) string {
 			lines = append(lines, idLines(ids, linesSize(lines))...)
 		}
 	}
+	if len(r.Feds) > 0 {
+		lines = append(lines, "", "<b>Federations deleted (owner's account is gone):</b>")
+		for _, f := range r.Feds {
+			lines = append(lines, fmt.Sprintf("%s [<code>%s</code>], owner <code>%d</code>", text.Esc(f.Name), f.ID, f.OwnerID))
+		}
+	}
 	if len(r.Leftovers) > 0 {
 		lines = append(lines, "", "<b>Leftover data deleted for:</b>")
 		lines = append(lines, idLines(r.Leftovers, linesSize(lines))...)
@@ -323,7 +409,7 @@ func CleanupReport(r *CleanupResult, title string) string {
 	return strings.Join(lines, "\n")
 }
 
-// RunCleanupSchedule checks the chats every `hours` hours until ctx ends. 0 hours means never.
+// RunCleanupSchedule cleans the database every `hours` hours until ctx ends. 0 hours means never.
 func (a *App) RunCleanupSchedule(ctx context.Context, hours float64) {
 	if hours <= 0 {
 		return
@@ -332,14 +418,14 @@ func (a *App) RunCleanupSchedule(ctx context.Context, hours float64) {
 		return
 	}
 	for {
-		result, err := a.CleanChats(ctx)
+		result, err := a.CleanDatabase(ctx)
 		switch {
 		case err != nil && ctx.Err() == nil:
-			a.ReportError("the chat cleanup", err)
+			a.ReportError("the database cleanup", err)
 		case result != nil:
-			slog.Info("Chat cleanup", "checked", result.Checked, "removed", len(result.Removed),
+			slog.Info("Database cleanup", "checked", result.Checked, "removed", len(result.Removed),
 				"leftovers", len(result.Leftovers), "unverified", result.Unverified)
-			a.DevLog(ctx, CleanupReport(result, "Automatic chat cleanup"))
+			a.DevLog(ctx, CleanupReport(result, "Automatic database cleanup"))
 		}
 		if !pause(ctx, time.Duration(hours*float64(time.Hour))) {
 			return

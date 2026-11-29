@@ -670,20 +670,20 @@ func TestLeave(t *testing.T) {
 	}
 }
 
-func TestCleanChats(t *testing.T) {
+func TestCleanDatabase(t *testing.T) {
 	e := setup2(t)
 	gone := int64(-100999)
 	e.Send(Msg{Chat: chat, From: bob, Text: "hi"})
 	e.Send(Msg{Chat: gone, From: bob, Text: "hi"})
 	e.Fake.Reset()
 	e.Fake.Fail("getChatMember", 403, "Forbidden: bot was kicked from the supergroup chat") // the first stored chat in order
-	e.Send(Msg{Chat: chat, From: root, Text: "/cleanchats"})
+	e.Send(Msg{Chat: chat, From: root, Text: "/cleandb"})
 	got := e.Fake.Calls("editMessageText")
 	if len(got) == 0 {
 		t.Fatalf("no report: %q", sent(e))
 	}
 	report := got[len(got)-1].P["text"]
-	contains(t, report, "<b>Chat cleanup finished</b>")
+	contains(t, report, "<b>Database cleanup finished</b>")
 	contains(t, report, "Checked: <code>2</code>")
 	contains(t, report, "Removed: <code>1</code>")
 }
@@ -936,5 +936,30 @@ func TestLinkedChannelSwitches(t *testing.T) {
 		"message_id": 10, "date": 1, "chat": map[string]any{"id": chat, "type": "supergroup"}}}})
 	if len(e.Fake.Calls("unpinChatMessage")) != 1 {
 		t.Fatal("a pin by a person stays")
+	}
+}
+
+// The database cleanup deletes a federation whose owner deleted their account, and keeps the rest.
+func TestCleanDatabaseDeletesFederationsOfDeletedOwners(t *testing.T) {
+	e, id := fedSetup(t) // alice owns it
+	e.Send(pm(bob, "/newfed Bobs"))
+	bobFed := fedID.FindString(lastText(t, e))
+	if bobFed == "" || bobFed == id {
+		t.Fatalf("bob's federation: %q", lastText(t, e))
+	}
+	e.Fake.Fail("sendChatAction", 403, "Forbidden: user is deactivated") // the first federation: alice's
+	e.Fake.SetChat(fmt.Sprint(bob.ID), map[string]any{"id": bob.ID, "type": "private", "first_name": "Bob"})
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: root, Text: "/cleandb"})
+	report := e.Fake.Calls("editMessageText")
+	if len(report) == 0 {
+		t.Fatalf("no report: %q", sent(e))
+	}
+	contains(t, report[len(report)-1].P["text"], "Federations deleted: <code>1</code>")
+	if f, _ := e.App.GetFed(e.Ctx(), id); f != nil {
+		t.Fatal("the federation of the deleted account is still there")
+	}
+	if f, _ := e.App.GetFed(e.Ctx(), bobFed); f == nil {
+		t.Fatal("a living owner's federation was deleted")
 	}
 }

@@ -324,19 +324,6 @@ func TestFedFilesAndClear(t *testing.T) {
 	if len(d) != 1 || !strings.HasPrefix(d[0].P["_filename_document"], "fedbans_") || !strings.Contains(d[0].P["_file_document"], `"user_id": 101`) {
 		t.Fatalf("export: %+v", d)
 	}
-	// the developer can clear a ban in any federation
-	if err := e.App.SetRole(e.Ctx(), 41, core.Developer, 0, "Dev", ""); err != nil {
-		t.Fatal(err)
-	}
-	dev := Person{ID: 41, Name: "Dev"}
-	e.Fake.Reset()
-	e.Send(Msg{Chat: chat, From: dev, Text: "/clearfban 101 " + id + " wrong"})
-	got := lastText(t, e)
-	contains(t, got, "Federation bans cleared")
-	contains(t, got, "<code>wrong</code>")
-	e.Send(Msg{Chat: chat, From: dev, Text: "/clearfban 101"})
-	contains(t, lastText(t, e), "no federation ban to clear")
-	e.Send(Msg{Chat: chat, From: bob, Text: "/clearfban 102"})
 	modules.WaitFedTasks()
 }
 

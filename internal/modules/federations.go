@@ -56,7 +56,6 @@ func registerFederations(r *core.Router) {
 	r.Command(cmdFedimport, "fedimport")
 	r.Command(cmdFban, "fban", "dfban")
 	r.Command(cmdUnfban, "unfban")
-	r.CommandRole(core.Developer, cmdClearfban, "clearfban")
 	r.Command(cmdMyfeds, "myfeds")
 	r.Command(cmdFedinfo, "fedinfo")
 	r.Command(cmdFedadmins, "fedadmins")
@@ -1075,78 +1074,6 @@ func cmdUnfban(c *core.Ctx) error {
 }
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
-
-// cmdClearfban is the staff override: remove a (possibly bogus) ban from federations the staff member doesn't own.
-func cmdClearfban(c *core.Ctx) error {
-	user := person(c)
-	if user == nil {
-		return nil
-	}
-	tokens := strings.Fields(c.Args)
-	var userPart []string
-	if core.RepliedMessage(c.Msg) == nil && len(tokens) > 0 {
-		userPart = tokens[:1]
-	}
-	rest := tokens[len(userPart):]
-	fedID := ""
-	if len(rest) > 0 && uuidRE.MatchString(rest[0]) {
-		fedID, rest = strings.ToLower(rest[0]), rest[1:]
-	}
-	reason := strings.Join(rest, " ")
-	if r := []rune(reason); len(r) > core.MaxFedReason {
-		reason = string(r[:core.MaxFedReason])
-	}
-	if fedID != "" {
-		if f, _ := c.App.GetFed(c.Ctx, fedID); f == nil {
-			c.Say(c.T("federations.no_federation_has_that_id"))
-			return nil
-		}
-	}
-	c.Args = strings.Join(userPart, " ")
-	target := fedTarget(c, true)
-	if target == nil {
-		return nil
-	}
-	rows, err := c.App.FedsBanning(c.Ctx, target.ID)
-	if err != nil {
-		return err
-	}
-	if fedID != "" {
-		var kept []*core.FedBan
-		for _, r := range rows {
-			if r.FedID == fedID {
-				kept = append(kept, r)
-			}
-		}
-		rows = kept
-	}
-	if len(rows) == 0 {
-		c.Say(c.T("federations.has_no_federation_ban_to_clear", core.V{"user_id": text.UserLink(target.ID, target.Name)}))
-		return nil
-	}
-	lines := []string{c.T("federations.federation_bans_cleared"), fedItem(c.T("common.user"), text.UserLink(target.ID, target.Name))}
-	if reason != "" {
-		lines = append(lines, fedItem(c.T("federations.reason"), codeOf(reason)))
-	}
-	for _, row := range rows {
-		if old, err := c.App.UnbanInFed(c.Ctx, row.FedID, target.ID); err != nil {
-			return err
-		} else if old == nil {
-			continue
-		}
-		f, _ := c.App.GetFed(c.Ctx, row.FedID)
-		lines = append(lines, fedItem(c.T("federations.fed"), text.Esc(row.FedName)))
-		if f != nil {
-			fedEvent(c, f, func(l i18n.Lang) string {
-				return fedBanText(l, banTextArgs{title: l.T("federations.un_fedban"), f: f, adminID: user.Id, adminName: core.FullName(user),
-					targetID: target.ID, targetName: target.Name, reason: reason}) + "\n\n<i>" + l.T(core.StaffNoteTag) + "</i>"
-			})
-		}
-		spawnFedLift(c, row.FedID, target.ID)
-	}
-	c.Say(strings.Join(lines, "\n"))
-	return nil
-}
 
 func cmdMyfeds(c *core.Ctx) error {
 	if !privateOnly(c) {

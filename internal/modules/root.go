@@ -49,7 +49,7 @@ func registerRoot(r *core.Router) {
 	r.Command(cmdPing, "ping")
 	r.CommandRole(core.Developer, cmdModules, "modules")
 	r.CommandRole(core.Developer, cmdModule, "module")
-	r.CommandRole(core.Developer, cmdCleanchats, "cleanchats")
+	r.CommandRole(core.Developer, cmdCleandb, "cleandb")
 	r.CommandRole(core.Developer, cmdStats, "stats")
 	r.CommandRole(core.Developer, cmdStatus, "status")
 	r.CommandRole(core.Developer, cmdLeave, "leave")
@@ -163,23 +163,23 @@ func endAllConnections(c *core.Ctx) string {
 	return c.T("root.connection_ended", core.V{"n": n, "opt": opt})
 }
 
-func cmdCleanchats(c *core.Ctx) error {
+func cmdCleandb(c *core.Ctx) error {
 	if c.App.IsCleaning() {
-		c.Say(c.T("root.a_chat_cleanup_is_already_running"))
+		c.Say(c.T("root.a_database_cleanup_is_already_running"))
 		return nil
 	}
-	sent, err := c.ReplyText(c.T("root.checking_chats_this_can_take_a"))
+	sent, err := c.ReplyText(c.T("root.cleaning_the_database_this_can_take"))
 	if err != nil {
 		return err
 	}
-	result, err := c.App.CleanChats(c.Ctx)
+	result, err := c.App.CleanDatabase(c.Ctx)
 	if err != nil {
 		return err
 	}
 	if result == nil { // someone else started one in the meantime
-		return c.EditSent(sent, c.T("root.a_chat_cleanup_is_already_running"), nil)
+		return c.EditSent(sent, c.T("root.a_database_cleanup_is_already_running"), nil)
 	}
-	return c.EditSent(sent, core.CleanupReport(result, c.T("root.chat_cleanup_finished")), nil)
+	return c.EditSent(sent, core.CleanupReport(result, c.T("root.database_cleanup_finished")), nil)
 }
 
 func cmdStats(c *core.Ctx) error {

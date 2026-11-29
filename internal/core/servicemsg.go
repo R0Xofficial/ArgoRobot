@@ -87,6 +87,11 @@ func (r *Router) cleanService(c *Ctx) {
 		return
 	}
 	kind := ServiceKind(m)
+	if kind == "leave" && m.LeftChatMember != nil && r.app.TakeQuietLeave(m.Chat.Id, m.LeftChatMember.Id) {
+		// the "X removed Y" of a silent ban: silent means no trace, whatever /cleanservice says
+		_, _ = c.Bot.DeleteMessageWithContext(c.Ctx, m.Chat.Id, m.MessageId, nil)
+		return
+	}
 	if kind == "" || !c.active("greetings") {
 		return
 	}

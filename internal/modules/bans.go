@@ -74,7 +74,14 @@ func cmdBan(c *core.Ctx) error {
 		}
 	}
 	saved := false
+	if silent && !target.IsChat() {
+		// marked before the ban: the service message may arrive before the call returns
+		c.App.QuietLeave(c.Msg.Chat.Id, target.ID)
+	}
 	if err := ban(c, c.Msg.Chat.Id, target); err != nil {
+		if silent {
+			c.App.UndoQuietLeave(c.Msg.Chat.Id, target.ID)
+		}
 		if !isUnknown(err) || deleting && replied != nil && !silent || target.IsChat() {
 			return failed(c, err)
 		}
