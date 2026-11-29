@@ -173,10 +173,21 @@ func TestGoodbyeAndStaff(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: alice, Text: "/welcome off"})
 	e.Fake.Reset()
 	e.Send(joinMsg(boss))
-	contains(t, lastText(t, e), "My owner")
+	contains(t, lastText(t, e), "my Owner")
 	e.Fake.Reset()
 	e.Send(leaveMsg(boss, boss))
-	contains(t, lastText(t, e), "My owner Boss has left")
+	contains(t, lastText(t, e), "Looks like my Owner")
+	contains(t, lastText(t, e), "Boss")
+	// the message of a role speaks the language of the chat
+	if err := e.App.SetChatLanguage(e.Ctx(), chat, "pl"); err != nil {
+		t.Fatal(err)
+	}
+	e.Fake.Reset()
+	e.Send(joinMsg(boss))
+	contains(t, lastText(t, e), "mój Właściciel")
+	e.Fake.Reset()
+	e.Send(leaveMsg(boss, boss))
+	contains(t, lastText(t, e), "mój Właściciel")
 }
 
 func TestMemberUpdatesGreet(t *testing.T) {

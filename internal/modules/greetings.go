@@ -364,7 +364,7 @@ func greet(c *core.Ctx, people []gotgbot.User, s core.GreetSettings) {
 		user := &people[i]
 		if role := c.App.GetRole(c.Ctx, user.Id); role != core.NoRole {
 			// Somebody with a role is welcomed with the message of their role, whatever the chat's settings are.
-			c.SendSaved(user, core.StaffGreeting(role, "welcome"), "", "", core.SendOpts{Label: c.T("greetings.staff_welcome_message")})
+			c.SendSaved(user, core.StaffGreeting(c.L, role, "welcome"), "", "", core.SendOpts{Label: c.T("greetings.staff_welcome_message")})
 		} else {
 			members = append(members, user) // the chat's own welcome, mute and captcha are for everyone else
 		}
@@ -509,7 +509,7 @@ func sayGoodbye(c *core.Ctx, left *gotgbot.User, s core.GreetSettings, leftOnOwn
 		return
 	}
 	if role := c.App.GetRole(c.Ctx, left.Id); role != core.NoRole { // staff are always seen off, with the goodbye of their role
-		c.SendSaved(left, core.StaffGreeting(role, "goodbye"), "", "", core.SendOpts{Label: c.T("greetings.staff_goodbye_message")})
+		c.SendSaved(left, core.StaffGreeting(c.L, role, "goodbye"), "", "", core.SendOpts{Label: c.T("greetings.staff_goodbye_message")})
 	} else if s.GoodbyeOn {
 		content, mediaType, fileID := s.MessageOf(c.L, "goodbye")
 		c.SendSaved(left, content, mediaType, fileID, core.SendOpts{Label: c.T("greetings.goodbye_message")})
