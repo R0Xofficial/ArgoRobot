@@ -108,21 +108,12 @@ func (s GreetSettings) MessageOf(l i18n.Lang, kind string) (content, mediaType, 
 	return deref(s.GoodbyeContent), deref(s.GoodbyeMediaType), deref(s.GoodbyeMediaFileID)
 }
 
-// StaffGreeting is the welcome or goodbye of a role: somebody with a role gets the message of
-// their role instead of the chat's own, in every chat, and is never asked for a captcha.
-func StaffGreeting(role Role, kind string) string {
-	if kind == "welcome" {
-		return map[Role]string{
-			Support:   "🛟 Support member {mention} has arrived in {chatname}. Help is on the way.",
-			Sudo:      "🛡 Sudo user {mention} has joined {chatname}. Behave, everyone.",
-			Developer: "🛠 Developer {mention} has entered {chatname}. The bot is on its best behaviour.",
-			Owner:     "👑 My owner {mention} has joined {chatname}. Everybody stand up.",
-		}[role]
+// StaffGreeting is the welcome or goodbye of a role, in the language of the chat: somebody with a role gets the
+// message of their role instead of the chat's own, in every chat, and is never asked for a captcha.
+func StaffGreeting(l i18n.Lang, role Role, kind string) string {
+	name := map[Role]string{Support: "support", Sudo: "sudo", Developer: "developer", Owner: "owner"}[role]
+	if name == "" {
+		return ""
 	}
-	return map[Role]string{
-		Support:   "🛟 Support member {first} has left. Hope it was a good shift.",
-		Sudo:      "🛡 Sudo user {first} has left the chat. The chat is a bit less safe.",
-		Developer: "🛠 Developer {first} has left. Please don't break anything while away.",
-		Owner:     "👑 My owner {first} has left. Until next time.",
-	}[role]
+	return l.T("greetings.staff." + name + "_" + kind)
 }
