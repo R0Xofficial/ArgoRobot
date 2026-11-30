@@ -24,7 +24,7 @@ var (
 	sudo  = Person{ID: 40, Name: "Sudo Sam"}                 // the bot's staff
 )
 
-var adminRights = map[string]any{"can_restrict_members": true, "can_change_info": true}
+var adminRights = map[string]any{"can_restrict_members": true, "can_change_info": true, "can_manage_chat": true} // Telegram implies can_manage_chat for every admin
 
 func setup(t *testing.T) *Env {
 	t.Helper()

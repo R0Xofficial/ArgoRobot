@@ -39,7 +39,7 @@ func joinGroupOnly(c *core.Ctx) bool {
 }
 
 func cmdJoinBlacklists(c *core.Ctx) error {
-	if !joinGroupOnly(c) {
+	if !joinGroupOnly(c) || !adminView(c) {
 		return nil
 	}
 	found, err := c.App.JoinPatterns(c.Ctx, c.Msg.Chat.Id)

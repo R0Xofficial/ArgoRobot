@@ -1228,8 +1228,7 @@ func cmdFedsubs(c *core.Ctx) error {
 }
 
 func cmdChatfed(c *core.Ctx) error {
-	if !isGroup(c.Msg.Chat.Type) {
-		c.Say(c.T("common.this_command_only_works_in_groups"))
+	if !adminView(c) {
 		return nil
 	}
 	f, err := c.App.ChatFed(c.Ctx, c.Msg.Chat.Id)
@@ -1358,7 +1357,22 @@ func cmdQuietfed(c *core.Ctx) error {
 	return nil
 }
 
+// Looking people up is limited per person (not for the bot's staff): 30 seconds between two checks, and a minute after a check that came as a
+// file (a long list).
+const (
+	statCooldown     = 30 * time.Second
+	statFileCooldown = time.Minute
+)
+
 func cmdFedstat(c *core.Ctx) error {
+	if c.User != nil && c.Role == core.NoRole { // the bot's staff look people up as often as they need to
+		key, fileKey := fmt.Sprintf("fedstat:%d", c.User.Id), fmt.Sprintf("fedstatfile:%d", c.User.Id)
+		if left := max(c.App.CooldownLeft(key, statCooldown), c.App.CooldownLeft(fileKey, statFileCooldown)); left > 0 {
+			c.Say(c.T("common.wait_before_you_check_again", core.V{"seconds": int(left.Round(time.Second) / time.Second)}))
+			return nil
+		}
+		c.App.Cooldown(key, statCooldown)
+	}
 	words := strings.Fields(c.Args)
 	fedID := ""
 	if n := len(words); n > 0 && fedIDRE.MatchString(words[n-1]) {
@@ -1439,6 +1453,9 @@ func cmdFedstat(c *core.Ctx) error {
 	var lines []string
 	for _, r := range found {
 		lines = append(lines, r.FedName+"\n  "+r.FedID)
+	}
+	if c.User != nil && c.Role == core.NoRole {
+		c.App.Cooldown(fmt.Sprintf("fedstatfile:%d", c.User.Id), statFileCooldown)
 	}
 	return c.SendDocument(fmt.Sprintf("FedBans_%d.txt", userID), []byte(strings.Join(lines, "\n")+"\n"),
 		c.T("federations.banned_in_federations_the_list_is", core.V{"who": who, "found": len(found)}))

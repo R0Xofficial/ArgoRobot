@@ -17,7 +17,7 @@ import (
 //
 // Every command, button and watcher belongs to the module that registered it. A module can be turned off for the
 // whole bot (/module) or for one chat (/disablemodule); then none of its handlers run. A chat can also switch single
-// commands (/disable) or all of a module's commands (/restrictmodule) off for its members.
+// commands (/restrict) or all of a module's commands (/restrictmodule) off for its members.
 
 // ModuleInfo is one module.
 type ModuleInfo struct {
@@ -47,7 +47,7 @@ func IsProtectedError(err error) bool { _, ok := err.(*protectedError); return o
 
 // Never switched off by a chat: the switches themselves, so a chat can always undo what it did.
 var protectedCommands = map[string]bool{
-	"disable": true, "enable": true, "disabled": true, "restrictmodule": true, "unrestrictmodule": true,
+	"restrict": true, "unrestrict": true, "disabled": true, "restrictmodule": true, "unrestrictmodule": true,
 	"disablemodule": true, "enablemodule": true,
 }
 

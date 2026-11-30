@@ -142,6 +142,9 @@ func cmdRules(c *core.Ctx) error {
 		c.Say(c.T("rules.use_rules_rules_here_or_rules"))
 		return nil
 	}
+	if argument != "" && !adminView(c) { // in the group, or raw: only for admins
+		return nil
+	}
 	row, err := getRules(c, c.Msg.Chat.Id)
 	if err != nil {
 		return err

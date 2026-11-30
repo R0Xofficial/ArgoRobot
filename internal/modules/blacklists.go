@@ -129,8 +129,7 @@ func messageText(m *gotgbot.Message) string {
 // --- Commands ---
 
 func cmdBlacklists(c *core.Ctx) error {
-	if !isGroup(c.Msg.Chat.Type) {
-		c.Say(c.T("common.this_command_only_works_in_groups"))
+	if !adminView(c) {
 		return nil
 	}
 	found, err := c.App.Triggers(c.Ctx, c.Msg.Chat.Id)

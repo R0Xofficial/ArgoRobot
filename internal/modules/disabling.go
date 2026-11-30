@@ -11,8 +11,8 @@ import (
 // Switching commands off.
 
 func registerDisabling(r *core.Router) {
-	r.Command(func(c *core.Ctx) error { return switchCommand(c, true) }, "disable")
-	r.Command(func(c *core.Ctx) error { return switchCommand(c, false) }, "enable")
+	r.Command(func(c *core.Ctx) error { return switchCommand(c, true) }, "restrict")
+	r.Command(func(c *core.Ctx) error { return switchCommand(c, false) }, "unrestrict")
 	r.Command(func(c *core.Ctx) error { return switchMembers(c, true) }, "restrictmodule")
 	r.Command(func(c *core.Ctx) error { return switchMembers(c, false) }, "unrestrictmodule")
 	r.Command(func(c *core.Ctx) error { return switchModule(c, true) }, "disablemodule")
@@ -21,6 +21,11 @@ func registerDisabling(r *core.Router) {
 }
 
 func slash(name string) string { return "/" + name }
+
+// adminView is true when the person may look at the chat's settings: its admins (and the bot's staff). Members get
+// no answer: a list of the blacklisted words, the flood limits or the rules in raw form helps only whoever wants
+// to get around them or to flood the chat.
+func adminView(c *core.Ctx) bool { return captchaBegin(c, false) }
 
 // beginSwitch is true when the person may change the chat's switches.
 func beginSwitch(c *core.Ctx) bool {
@@ -65,9 +70,9 @@ func switchableModules(c *core.Ctx) []string {
 }
 
 func switchCommand(c *core.Ctx, off bool) error {
-	name := "enable"
+	name := "unrestrict"
 	if off {
-		name = "disable"
+		name = "restrict"
 	}
 	if !beginSwitch(c) {
 		return nil
@@ -286,8 +291,7 @@ func switchModule(c *core.Ctx, off bool) error {
 }
 
 func cmdDisabled(c *core.Ctx) error {
-	if !core.IsGroup(c.Msg.Chat) {
-		c.Say(c.T("common.this_command_only_works_in_groups"))
+	if !adminView(c) {
 		return nil
 	}
 	found, err := c.App.Switched(c.Ctx, c.Msg.Chat.Id)

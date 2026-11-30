@@ -83,6 +83,9 @@ func afkMedia(m *gotgbot.Message) (string, string) {
 	return "", ""
 }
 
+// afkName is the person's name in bold, never a link or an @mention: a link would notify the person who is away.
+func afkName(name string) string { return "<b>" + text.Esc(name) + "</b>" }
+
 func afkAgo(c *core.Ctx, since time.Time) string {
 	if t := core.FormatDuration(time.Since(since)); t != "" {
 		return t
@@ -107,7 +110,7 @@ func goAfk(c *core.Ctx, reason string) error {
 	if _, err := c.App.AfkSet(c.Ctx, u.Id, core.FullName(u), u.Username, reason, kind, file); err != nil {
 		return err
 	}
-	msg := c.T("afk.is_now_afk", core.V{"id": text.UserLink(u.Id, core.FullName(u))})
+	msg := c.T("afk.is_now_afk", core.V{"id": afkName(core.FullName(u))})
 	if reason != "" {
 		msg += c.T("common.reason", core.V{"reason": text.Esc(reason)})
 	}
@@ -160,11 +163,11 @@ func afkUsersIn(c *core.Ctx, m *gotgbot.Message) []*core.AfkRecord {
 }
 
 func afkNotice(c *core.Ctx, r *core.AfkRecord) string {
-	msg := c.T("afk.is_afk", core.V{"user_id": text.UserLink(r.UserID, r.Name)})
+	msg := c.T("afk.is_afk", core.V{"user_id": afkName(r.Name)})
 	if r.Reason != "" {
 		msg += c.T("common.reason", core.V{"reason": text.Esc(r.Reason)})
 	}
-	return msg + c.T("afk.away_since_ago", core.V{"since_text": r.Since.UTC().Format("02 Jan 2006, 15:04 UTC"), "ago": afkAgo(c, r.Since)})
+	return msg + c.T("afk.away_for", core.V{"ago": afkAgo(c, r.Since)})
 }
 
 // afkSend answers in the same chat and topic, with the person's photo, GIF or video when they added one.
@@ -200,7 +203,7 @@ func watchAfk(c *core.Ctx) (bool, error) {
 			return false, err
 		}
 		if back != nil {
-			_, _ = c.ReplyOpts(c.T("afk.is_no_longer_afk_you_were", core.V{"id": text.UserLink(u.Id, core.FullName(u)), "ago": afkAgo(c, back.Since)}), nil, &gotgbot.LinkPreviewOptions{IsDisabled: true})
+			_, _ = c.ReplyOpts(c.T("afk.is_no_longer_afk_you_were", core.V{"id": afkName(core.FullName(u)), "ago": afkAgo(c, back.Since)}), nil, &gotgbot.LinkPreviewOptions{IsDisabled: true})
 		}
 	}
 	if isGroup(m.Chat.Type) && c.App.AfkAnyone(c.Ctx) {

@@ -201,7 +201,7 @@ Your rights in the group are checked on every command, exactly as if you had sen
 **For members only.** Chat admins can switch off commands they do not want members to use:
 
 ```
-/disable slap            /enable slap
+/restrict slap           /unrestrict slap
 /restrictmodule fun       /unrestrictmodule fun
 /disabled                (shows what is off)
 ```

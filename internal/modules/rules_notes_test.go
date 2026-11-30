@@ -29,14 +29,14 @@ func TestRulesSetAndShow(t *testing.T) {
 		t.Fatalf("no deep link button: %v", last.P)
 	}
 
-	e.Send(Msg{Chat: chat, From: carol, Text: "/rules here"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/rules here"})
 	calls = e.Fake.Calls("sendMessage")
 	last = calls[len(calls)-1]
-	if last.P["text"] != "<b>Be kind</b> Carol" || !strings.Contains(last.P["reply_markup"], `"url":"https://example.com"`) {
+	if last.P["text"] != "<b>Be kind</b> Alice" || !strings.Contains(last.P["reply_markup"], `"url":"https://example.com"`) {
 		t.Errorf("rules here: %v", last.P)
 	}
 
-	e.Send(Msg{Chat: chat, From: carol, Text: "/rules noformat"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/rules noformat"})
 	if got := lastText(t, e); got != "&lt;b&gt;Be kind&lt;/b&gt; {first}\n[Site](buttonurl://example.com)" {
 		t.Errorf("noformat: %q", got)
 	}
@@ -71,7 +71,7 @@ func TestRulesDeepLinkInPrivate(t *testing.T) {
 func TestRulesWithPhoto(t *testing.T) {
 	e := setup(t)
 	e.Send(Msg{Chat: chat, From: alice, Photo: "FILE1", Text: "/setrules Photo rules"})
-	e.Send(Msg{Chat: chat, From: carol, Text: "/rules here"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/rules here"})
 	c := e.Fake.Calls("sendPhoto")
 	if len(c) != 1 || c[0].P["photo"] != "FILE1" || c[0].P["caption"] != "Photo rules" {
 		t.Fatalf("sendPhoto: %+v", c)

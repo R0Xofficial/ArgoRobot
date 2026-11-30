@@ -136,6 +136,16 @@ func (a *App) Cooldown(key string, d time.Duration) bool {
 	return true
 }
 
+// CooldownLeft is how long key still has to wait before it may answer again (0: it may now). It records nothing.
+func (a *App) CooldownLeft(key string, d time.Duration) time.Duration {
+	if last, ok := a.cooldowns.get(key); ok {
+		if left := d - time.Since(last); left > 0 {
+			return left
+		}
+	}
+	return 0
+}
+
 // ForgetCooldownsWithPrefix lets every key that starts with prefix answer again at once.
 func (a *App) ForgetCooldownsWithPrefix(prefix string) {
 	a.cooldowns.mu.Lock()

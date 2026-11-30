@@ -59,6 +59,34 @@ func entitiesOf(es []gotgbot.MessageEntity) []markup.Entity {
 	return out
 }
 
+// PlainTextOf is the text (or caption) of a message without any formatting. A link hidden behind words is written
+// after them in parentheses ("words (https://link)"), so the address is not lost.
+func PlainTextOf(m *gotgbot.Message) string {
+	src, ents := m.Text, m.Entities
+	if src == "" {
+		src, ents = m.Caption, m.CaptionEntities
+	}
+	units := utf16.Encode([]rune(src))
+	var b strings.Builder
+	pos := 0
+	for _, e := range ents { // entities come in order of their offsets
+		if e.Type != "text_link" || e.Url == "" {
+			continue
+		}
+		start, end := int(e.Offset), int(e.Offset+e.Length)
+		if start < pos || end > len(units) || start >= end {
+			continue
+		}
+		b.WriteString(string(utf16.Decode(units[pos:end])))
+		if !strings.Contains(string(utf16.Decode(units[start:end])), e.Url) { // the words already are the address
+			b.WriteString(" (" + e.Url + ")")
+		}
+		pos = end
+	}
+	b.WriteString(string(utf16.Decode(units[pos:])))
+	return b.String()
+}
+
 // TextOf is the text (or caption) of a message, written in the HTML of package markup.
 func TextOf(m *gotgbot.Message) string {
 	if m.Text != "" {

@@ -104,8 +104,7 @@ func floodAdmin(c *core.Ctx) bool {
 }
 
 func cmdFlood(c *core.Ctx) error {
-	if !core.IsGroup(c.Msg.Chat) {
-		c.Say(c.T("common.this_command_only_works_in_groups"))
+	if !adminView(c) {
 		return nil
 	}
 	s, err := c.App.FloodSettings(c.Ctx, c.Msg.Chat.Id)

@@ -35,7 +35,7 @@ var helpData = map[string]*core.Help{
 	"antiflood": {
 		About: "antiflood.about",
 		Entries: []core.HelpEntry{
-			{Usage: "/flood", Description: "antiflood.help.show_the_current_flood_control"},
+			{Usage: "/flood", Description: "antiflood.help.show_the_current_flood_control", Label: "common.admins"},
 			{Usage: "/setflood <count|off>", Description: "antiflood.help.act_on_anyone_who_sends", Label: "common.admins"},
 			{Usage: "/setfloodtimer <count> <duration>", Description: "antiflood.help.act_on_anyone_who_sends_2", Label: "common.admins"},
 			{Usage: "/setfloodmode &lt;ban|kick|mute|tban|tmute&gt; [duration]", Description: "antiflood.help.choose_what_happens_to_a", Label: "common.admins"},
@@ -96,7 +96,7 @@ var helpData = map[string]*core.Help{
 	"blacklists": {
 		About: "blacklists.about",
 		Entries: []core.HelpEntry{
-			{Usage: "/blacklists", Description: "blacklists.help.list_the_blacklisted_triggers_of"},
+			{Usage: "/blacklists", Description: "blacklists.help.list_the_blacklisted_triggers_of", Label: "common.admins"},
 			{Usage: "/addblacklist <reply/triggers>", Description: "blacklists.help.add_one_or_more_triggers", Label: "common.admins"},
 			{Usage: "/unblacklist <triggers>", Description: "blacklists.help.remove_triggers_one_per_line", Label: "common.admins"},
 			{Usage: "/blacklistmode", Description: "blacklists.help.show_the_default_action_and", Label: "common.admins"},
@@ -137,13 +137,13 @@ var helpData = map[string]*core.Help{
 	"disabling": {
 		About: "disabling.about",
 		Entries: []core.HelpEntry{
-			{Usage: "/disable <command>", Description: "disabling.help.switch_a_command_off_for", Label: "common.admins"},
-			{Usage: "/enable <command>", Description: "disabling.help.switch_a_command_back_on", Label: "common.admins"},
+			{Usage: "/restrict <command>", Description: "disabling.help.switch_a_command_off_for", Label: "common.admins"},
+			{Usage: "/unrestrict <command>", Description: "disabling.help.switch_a_command_back_on", Label: "common.admins"},
 			{Usage: "/restrictmodule <module>", Description: "disabling.help.switch_off_every_command_of", Label: "common.admins"},
 			{Usage: "/unrestrictmodule <module>", Description: "disabling.help.switch_a_module_s_commands", Label: "common.admins"},
 			{Usage: "/disablemodule <module|all>", Description: "disabling.help.turn_a_module_off_in", Label: "common.chat_owner"},
 			{Usage: "/enablemodule <module|all>", Description: "disabling.help.turn_a_module_back_on", Label: "common.chat_owner"},
-			{Usage: "/disabled", Description: "disabling.help.show_what_is_switched_off", Label: "common.everyone"},
+			{Usage: "/disabled", Description: "disabling.help.show_what_is_switched_off", Label: "common.admins"},
 		},
 	},
 	"federations": {
@@ -173,7 +173,7 @@ var helpData = map[string]*core.Help{
 			{Usage: "/fedsubs [FedID]", Description: "federations.help.list_the_federations_a_federation", Section: "federations.sections_3"},
 			{Usage: "/joinfed <FedID>", Description: "federations.help.join_this_chat_to_a", Section: "federations.sections_3", Label: "common.chat_owner"},
 			{Usage: "/leavefed", Description: "federations.help.take_this_chat_out_of", Section: "federations.sections_3", Label: "common.chat_owner"},
-			{Usage: "/chatfed", Description: "federations.help.show_the_federation_this_chat", Section: "federations.sections_3"},
+			{Usage: "/chatfed", Description: "federations.help.show_the_federation_this_chat", Section: "federations.sections_3", Label: "common.admins"},
 			{Usage: "/quietfed <on|off>", Description: "federations.help.choose_whether_i_announce_removals", Section: "federations.sections_3", Label: "common.admins"},
 			{Usage: "/fedstat [user] [FedID]", Description: "federations.help.the_federations_you_or_another", Section: "federations.sections_3"},
 		},
@@ -185,7 +185,7 @@ var helpData = map[string]*core.Help{
 	"filters": {
 		About: "filters.about",
 		Entries: []core.HelpEntry{
-			{Usage: "/filters", Description: "filters.help.list_the_active_filters_in"},
+			{Usage: "/filters", Description: "filters.help.list_the_active_filters_in", Label: "common.admins"},
 			{Usage: "/filter <keyword> <reply or text>", Description: "filters.help.save_a_filter_for_a", Label: "common.admins"},
 			{Usage: "/filter \"a long sentence\" <reply or text>", Description: "filters.help.save_a_filter_for_a_2", Label: "common.admins"},
 			{Usage: "/filter (word1, word2, \"long sentence\") <reply or text>", Description: "filters.help.save_one_filter_that_matches", Label: "common.admins"},
@@ -265,7 +265,7 @@ var helpData = map[string]*core.Help{
 		Title: "joinblacklists.title",
 		About: "joinblacklists.about",
 		Entries: []core.HelpEntry{
-			{Usage: "/joinBlacklists", Description: "joinblacklists.help.list_the_join_blacklists_of"},
+			{Usage: "/joinBlacklists", Description: "joinblacklists.help.list_the_join_blacklists_of", Label: "common.admins"},
 			{Usage: "/blacklistname <trigger>", Description: "joinblacklists.help.block_people_whose_name_matches", Label: "common.admins"},
 			{Usage: "/blacklistusername <trigger>", Description: "joinblacklists.help.block_people_whose_username_matches", Label: "common.admins"},
 			{Usage: "/blacklistbio <trigger>", Description: "joinblacklists.help.block_people_whose_bio_matches", Label: "common.admins"},
@@ -427,8 +427,8 @@ var helpData = map[string]*core.Help{
 		About: "rules.about",
 		Entries: []core.HelpEntry{
 			{Usage: "/rules", Description: "rules.help.get_the_rules_of_this"},
-			{Usage: "/rules here", Description: "rules.help.show_the_rules_in_the"},
-			{Usage: "/rules noformat", Description: "rules.help.show_the_rules_in_the_2"},
+			{Usage: "/rules here", Description: "rules.help.show_the_rules_in_the", Label: "common.admins"},
+			{Usage: "/rules noformat", Description: "rules.help.show_the_rules_in_the_2", Label: "common.admins"},
 			{Usage: "/setrules <reply or text>", Description: "rules.help.set_the_rules_reply_to", Label: "common.admins"},
 			{Usage: "/resetrules", Description: "rules.help.clear_the_rules_of_this", Label: "common.admins"},
 		},

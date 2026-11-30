@@ -19,7 +19,7 @@ import (
 const (
 	reportCooldown  = 20 * time.Second
 	maxReportReason = 200
-	maxExcerpt      = 200
+	maxExcerpt      = 300
 	maxMentioned    = 20 // admins pinged in the chat
 	maxAlerted      = 30 // admins messaged in private
 )
@@ -227,7 +227,7 @@ func alertAdmins(c *core.Ctx, chat gotgbot.Chat, target *gotgbot.Message, quote 
 	if reason != "" {
 		lines = append(lines, "• <b>Reason:</b> <code>"+text.Esc(reason)+"</code>")
 	}
-	if ex := squash(core.TextOf(target), maxExcerpt); quote && ex != "" {
+	if ex := squash(core.PlainTextOf(target), maxExcerpt); quote && ex != "" {
 		lines = append(lines, "• <b>Message:</b> <code>"+text.Esc(ex)+"</code>")
 	}
 	opts := &gotgbot.SendMessageOpts{ParseMode: "HTML", LinkPreviewOptions: &gotgbot.LinkPreviewOptions{IsDisabled: true}}

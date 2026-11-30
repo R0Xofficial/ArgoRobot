@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"argo/internal/modules"
 	. "argo/internal/testutil"
@@ -86,7 +87,7 @@ func private(p Person, text string) Msg { return Msg{Chat: p.ID, Type: "private"
 
 func TestDisableCommand(t *testing.T) {
 	e := setup2(t)
-	e.Send(Msg{Chat: chat, From: alice, Text: "/disable /ban"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/restrict /ban"})
 	want(t, lastText(t, e), "/ban is now switched off for members. Admins can still use it. Its aliases (/dban, /sban) follow.")
 	e.Fake.Reset()
 
@@ -98,13 +99,13 @@ func TestDisableCommand(t *testing.T) {
 		t.Fatalf("an admin must still be able to ban: %+v", e.Fake.Calls("banChatMember"))
 	}
 
-	e.Send(Msg{Chat: chat, From: alice, Text: "/disable ban"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/restrict ban"})
 	want(t, lastText(t, e), "/ban is already switched off.")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/disabled"})
 	want(t, lastText(t, e), "Commands switched off for members (admins can still use them): /ban")
-	e.Send(Msg{Chat: chat, From: alice, Text: "/enable ban"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/unrestrict ban"})
 	want(t, lastText(t, e), "/ban is switched on again. Its aliases (/dban, /sban) follow.")
-	e.Send(Msg{Chat: chat, From: alice, Text: "/enable ban"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/unrestrict ban"})
 	want(t, lastText(t, e), "/ban isn't switched off.")
 	e.Send(Msg{Chat: chat, From: alice, Text: "/disabled"})
 	want(t, lastText(t, e), "Nothing is switched off in this chat.")
@@ -112,15 +113,15 @@ func TestDisableCommand(t *testing.T) {
 
 func TestDisableRules(t *testing.T) {
 	e := setup2(t)
-	e.Send(Msg{Chat: chat, From: alice, Text: "/disable disable"})
-	want(t, lastText(t, e), "/disable can't be switched off.")
-	e.Send(Msg{Chat: chat, From: alice, Text: "/disable nonsense"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/restrict restrict"})
+	want(t, lastText(t, e), "/restrict can't be switched off.")
+	e.Send(Msg{Chat: chat, From: alice, Text: "/restrict nonsense"})
 	want(t, lastText(t, e), "I don't have a command called <code>/nonsense</code>.")
-	e.Send(Msg{Chat: chat, From: alice, Text: "/disable"})
-	contains(t, lastText(t, e), "Use /disable")
+	e.Send(Msg{Chat: chat, From: alice, Text: "/restrict"})
+	contains(t, lastText(t, e), "Use /restrict")
 	// Members can't change switches.
 	e.Fake.Reset()
-	e.Send(Msg{Chat: chat, From: bob, Text: "/disable ban"})
+	e.Send(Msg{Chat: chat, From: bob, Text: "/restrict ban"})
 	contains(t, lastText(t, e), "Only chat admins")
 }
 
@@ -961,5 +962,91 @@ func TestCleanDatabaseDeletesFederationsOfDeletedOwners(t *testing.T) {
 	}
 	if f, _ := e.App.GetFed(e.Ctx(), bobFed); f == nil {
 		t.Fatal("a living owner's federation was deleted")
+	}
+}
+
+// What shows a chat's settings is for its admins: blacklisted words, flood limits and the raw rules help only whoever
+// wants to get around them, and /rules here would let anyone flood the chat with the rules.
+func TestSettingsAreForAdmins(t *testing.T) {
+	e := setup2(t)
+	e.Send(Msg{Chat: chat, From: alice, Text: "/setrules Be kind"})
+	for _, cmd := range []string{"/blacklists", "/joinBlacklists", "/flood", "/filters", "/disabled", "/chatfed", "/rules here", "/rules noformat"} {
+		e.Fake.Reset()
+		e.Send(Msg{Chat: chat, From: bob, Text: cmd})
+		if !said(e, "Only chat admins") {
+			t.Errorf("%s answered a member: %v", cmd, sent(e))
+		}
+		e.Fake.Reset()
+		e.Send(Msg{Chat: chat, From: alice, Text: cmd})
+		if said(e, "Only chat admins") || len(e.Fake.Calls("sendMessage")) == 0 {
+			t.Errorf("%s did not answer an admin: %v", cmd, sent(e))
+		}
+	}
+	// /rules without a word still gives members the button.
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: bob, Text: "/rules"})
+	if !strings.Contains(lastText(t, e), "button") {
+		t.Fatalf("a member should get the rules button: %q", lastText(t, e))
+	}
+}
+
+// Looking people up is limited: 30 seconds between two checks, a minute after a list that came as a file; the bot's
+// staff are not held up on /gstat.
+func TestStatChecksHaveALimit(t *testing.T) {
+	e := gbanSetup(t)
+	e.Send(Msg{Chat: chat, From: bob, Text: "/gstat"})
+	contains(t, lastText(t, e), "Global Ban Status")
+	e.Send(Msg{Chat: chat, From: bob, Text: "/gstat"})
+	contains(t, lastText(t, e), "before you check again")
+	e.Send(Msg{Chat: chat, From: carol, Text: "/gstat"}) // somebody else is not held up
+	contains(t, lastText(t, e), "Global Ban Status")
+	for i := 0; i < 3; i++ {
+		e.Send(Msg{Chat: chat, From: sudo, Text: "/gstat"})
+		contains(t, lastText(t, e), "member of my staff") // answered every time, never "wait"
+	}
+
+	e.Send(Msg{Chat: chat, From: bob, Text: "/fedstat"})
+	contains(t, lastText(t, e), "not banned in any federation")
+	e.Send(Msg{Chat: chat, From: bob, Text: "/fedstat"})
+	contains(t, lastText(t, e), "before you check again")
+	for i := 0; i < 3; i++ { // the bot's staff are not held up
+		e.Send(Msg{Chat: chat, From: sudo, Text: "/fedstat"})
+		contains(t, lastText(t, e), "not banned in any federation")
+	}
+	e.App.ForgetCooldownsWithPrefix("fedstat:")                          // 30 seconds later ...
+	e.App.Cooldown(fmt.Sprintf("fedstatfile:%d", carol.ID), time.Minute) // ... but Carol's last check was a file
+	e.Send(Msg{Chat: chat, From: carol, Text: "/fedstat"})
+	contains(t, lastText(t, e), "before you check again")
+	e.Send(Msg{Chat: chat, From: bob, Text: "/fedstat"})
+	contains(t, lastText(t, e), "not banned in any federation")
+}
+
+// The notice about somebody who is away must not notify them: no link to their profile, no @mention.
+func TestAfkNoticeDoesNotPingThePersonAway(t *testing.T) {
+	e := setup2(t)
+	e.Send(Msg{Chat: chat, From: bob, Text: "/afk gone fishing"})
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: carol, Text: "where is @bobby_x?", Entities: []map[string]any{{"type": "mention", "offset": 9, "length": 8}}})
+	got := lastText(t, e)
+	contains(t, got, "AFK")
+	contains(t, got, "Bob")
+	if strings.Contains(got, "tg://user") || strings.Contains(got, "@bobby_x") {
+		t.Fatalf("the notice pings the person who is away: %q", got)
+	}
+	// How long they have been away, not the date and time they left.
+	contains(t, got, "Away for: less than a minute")
+	if strings.Contains(got, "UTC") || strings.Contains(got, "Away since") {
+		t.Fatalf("the notice shows a date: %q", got)
+	}
+	// Nor does it ping when they come back or when they leave.
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: bob, Text: "I'm back"})
+	if strings.Contains(lastText(t, e), "tg://user") {
+		t.Fatalf("the welcome back links the person: %q", lastText(t, e))
+	}
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: bob, Text: "/afk"})
+	if strings.Contains(lastText(t, e), "tg://user") {
+		t.Fatalf("/afk links the person: %q", lastText(t, e))
 	}
 }

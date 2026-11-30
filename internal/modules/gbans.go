@@ -729,6 +729,14 @@ func cmdGstat(c *core.Ctx) error {
 		c.Say(c.T("gbans.i_can_t_tell_who_you"))
 		return nil
 	}
+	if c.Role == core.NoRole { // the bot's staff look people up as often as they need to
+		key := fmt.Sprintf("gstat:%d", viewer.Id)
+		if left := c.App.CooldownLeft(key, statCooldown); left > 0 {
+			c.Say(c.T("common.wait_before_you_check_again", core.V{"seconds": int(left.Round(time.Second) / time.Second)}))
+			return nil
+		}
+		c.App.Cooldown(key, statCooldown)
+	}
 	targetID, stored := viewer.Id, core.FullName(viewer)
 	if strings.TrimSpace(c.Args) != "" || core.RepliedMessage(c.Msg) != nil { // anyone may look somebody up
 		target, err := c.ResolveTarget(true, false)

@@ -96,7 +96,7 @@ func TestFederationLifecycle(t *testing.T) {
 	e.Fake.Reset()
 	e.Send(Msg{Chat: chat, From: owner, Text: "/joinfed " + id})
 	answered(t, e, "joined the federation")
-	e.Send(Msg{Chat: chat, From: bob, Text: "/chatfed"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/chatfed"})
 	contains(t, lastText(t, e), "Renamed")
 	e.Send(Msg{Chat: chat, From: owner, Text: "/joinfed " + id})
 	contains(t, lastText(t, e), "already in")
@@ -178,8 +178,10 @@ func TestFedBanEnforcement(t *testing.T) {
 	// stats
 	e.Send(Msg{Chat: chat, From: carol, Text: "/fedstat 20 " + id})
 	contains(t, lastText(t, e), "banned in")
+	e.App.ForgetCooldownsWithPrefix("fedstat:") // the limit between two checks has its own test
 	e.Send(Msg{Chat: chat, From: carol, Text: "/fedstat 20"})
 	contains(t, lastText(t, e), "banned in 1 federation:")
+	e.App.ForgetCooldownsWithPrefix("fedstat:")
 	e.Send(Msg{Chat: chat, From: carol, Text: "/fedstat"})
 	contains(t, lastText(t, e), "not banned in any federation")
 	// lifting

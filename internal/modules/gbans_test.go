@@ -329,8 +329,10 @@ func TestGstat(t *testing.T) {
 	if strings.Contains(got, "Sudo Sam") {
 		t.Fatalf("only staff sees the admin: %q", got)
 	}
+	e.App.ForgetCooldownsWithPrefix("gstat:") // the limit between two checks has its own test
 	e.Send(Msg{Chat: chat, From: alice, Text: "/gstat"})
 	contains(t, lastText(t, e), "Global Ban Status")
+	e.App.ForgetCooldownsWithPrefix("gstat:")
 	// staff can't have a global ban, and it says so
 	e.Send(Msg{Chat: chat, From: alice, Text: "/gstat 40"})
 	got = lastText(t, e)

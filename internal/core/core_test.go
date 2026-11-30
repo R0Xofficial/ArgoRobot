@@ -1,6 +1,7 @@
 package core
 
 import (
+	"github.com/PaulSonOfLars/gotgbot/v2"
 	"testing"
 	"time"
 )
@@ -129,5 +130,26 @@ func TestEntryFormat(t *testing.T) {
 	// The log entry layout is covered end to end in the modules tests; this pins the empty-parts behaviour.
 	if !IsEnforceMode("tmute") || IsEnforceMode("del") || !IsTimedMode("tban") || IsTimedMode("ban") {
 		t.Error("enforce modes")
+	}
+}
+
+func TestPlainTextOfShowsHiddenLinks(t *testing.T) {
+	m := &gotgbot.Message{
+		Text: "🍑 HOT ⏬ GRAB IT https://open.example/x now",
+		Entities: []gotgbot.MessageEntity{
+			{Type: "bold", Offset: 3, Length: 3},
+			{Type: "text_link", Offset: 9, Length: 7, Url: "https://tsss.me/abc"},
+			{Type: "url", Offset: 17, Length: 22},
+		},
+	}
+	got := PlainTextOf(m)
+	want := "🍑 HOT ⏬ GRAB IT (https://tsss.me/abc) https://open.example/x now"
+	if got != want {
+		t.Fatalf("PlainTextOf = %q, want %q", got, want)
+	}
+	// Words that already are the address are not repeated.
+	m = &gotgbot.Message{Caption: "see https://a.example", CaptionEntities: []gotgbot.MessageEntity{{Type: "text_link", Offset: 4, Length: 17, Url: "https://a.example"}}}
+	if got := PlainTextOf(m); got != "see https://a.example" {
+		t.Fatalf("repeated the address: %q", got)
 	}
 }

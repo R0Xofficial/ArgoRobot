@@ -21,7 +21,7 @@ func TestBlacklistAddListRemove(t *testing.T) {
 		}
 	}
 
-	e.Send(Msg{Chat: chat, From: carol, Text: "/blacklists"})
+	e.Send(Msg{Chat: chat, From: alice, Text: "/blacklists"})
 	got = lastText(t, e)
 	if !strings.Contains(got, "• <code>spam</code>") || !strings.Contains(got, "Default action") {
 		t.Errorf("list: %q", got)

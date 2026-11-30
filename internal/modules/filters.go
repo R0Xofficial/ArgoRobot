@@ -51,8 +51,7 @@ func codeList(list []string) string {
 }
 
 func cmdFilters(c *core.Ctx) error {
-	if !isGroup(c.Msg.Chat.Type) {
-		c.Say(c.T("common.this_command_only_works_in_groups"))
+	if !adminView(c) {
 		return nil
 	}
 	found, err := c.App.FilterPatterns(c.Ctx, c.Msg.Chat.Id)
