@@ -136,7 +136,14 @@ func sweepZombies(c *core.Ctx, progress *gotgbot.Message, ids []int64) {
 			if err == nil {
 				_, err = c.Bot.UnbanChatMemberWithContext(ctx, chatID, id, &gotgbot.UnbanChatMemberOpts{OnlyIfBanned: true})
 			}
-			if err = c.Perform(err); err == nil {
+			err = c.Perform(err)
+			var gone *core.ModerationError
+			if errors.As(err, &gone) && gone.Msg == c.T("common.that_user_isn_t_in_this") {
+				found-- // Telegram knows no such member: nothing to remove, not a failure
+				sleepFor(zombiePause)
+				continue
+			}
+			if err == nil {
 				removed++
 			} else {
 				failed++

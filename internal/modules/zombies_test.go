@@ -3,6 +3,7 @@ package modules_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"argo/internal/core"
@@ -116,4 +117,21 @@ func TestZombiesUnknownAccount(t *testing.T) {
 		t.Fatalf("bans %+v", e.Fake.Calls("banChatMember"))
 	}
 	contains(t, editedText(e), "Removed <b>2</b>")
+}
+
+func TestZombiesNotInChat(t *testing.T) {
+	e := setup2(t)
+	// An old record of an account that is gone and no longer in the chat: Telegram refuses the ban, which is not a failure.
+	if _, err := e.App.DB.Exec(e.Ctx(), "INSERT INTO user_chats (user_id, chat_id) VALUES (960, $1)", chat); err != nil {
+		t.Fatal(err)
+	}
+	e.Fake.Reset()
+	e.Fake.Fail("banChatMember", 400, "Bad Request: user not found")
+	e.Send(Msg{Chat: chat, From: alice, Text: "/zombies"})
+	modules.WaitZombieTasks()
+	got := editedText(e)
+	contains(t, got, "No deleted accounts")
+	if strings.Contains(got, "couldn't") {
+		t.Fatalf("reported a failure: %s", got)
+	}
 }
