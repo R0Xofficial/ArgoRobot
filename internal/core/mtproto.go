@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	gotdlog "github.com/gotd/log"
 	"github.com/gotd/td/session"
 	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
@@ -165,10 +166,14 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 	if err := os.MkdirAll(filepath.Dir(SessionFile), 0o700); err != nil {
 		return nil, err
 	}
-	client := telegram.NewClient(apiID, apiHash, telegram.Options{
+	opts := telegram.Options{
 		SessionStorage: &session.FileStorage{Path: SessionFile},
 		NoUpdates:      true,
-	})
+	}
+	if os.Getenv("MTPROTO_DEBUG") != "" { // the library's own log, to find out why a connection hangs
+		opts.Logger = gotdLog{}
+	}
+	client := telegram.NewClient(apiID, apiHash, opts)
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan error, 1)
 	var stage atomic.Value // where the connection is, to say what hung when it times out
@@ -280,4 +285,17 @@ func listMembers(ctx context.Context, api mtAPI, chatID int64, limit int) ([]Cha
 		out = append(out, found[id])
 	}
 	return out, nil
+}
+
+// gotdLog passes the MTProto library's own log to slog (only with MTPROTO_DEBUG set).
+type gotdLog struct{}
+
+func (gotdLog) Enabled(context.Context, gotdlog.Level) bool { return true }
+
+func (gotdLog) Log(_ context.Context, level gotdlog.Level, msg string, attrs ...gotdlog.Attr) {
+	args := []any{"module", "mtproto.lib"}
+	for _, a := range attrs {
+		args = append(args, a.Key, a.Value.String())
+	}
+	slog.Log(context.Background(), slog.Level(level), "MTProto: "+msg, args...)
 }
