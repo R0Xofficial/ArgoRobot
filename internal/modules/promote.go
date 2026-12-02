@@ -2,7 +2,9 @@ package modules
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/PaulSonOfLars/gotgbot/v2"
 
@@ -333,16 +335,30 @@ func cmdPromote(c *core.Ctx, full bool) error {
 	// /promote @user Guy: the rest of the line is the new admin's title.
 	titleLine := ""
 	if title != "" {
-		_, err := c.Bot.SetChatAdministratorCustomTitleWithContext(c.Ctx, chatID, target.ID, title, nil)
-		if err = promotionCall(c, err); err != nil {
-			_, p := tgProblem(err)
+		// Right after the promotion Telegram sometimes doesn't know the new admin yet and refuses the title: try again.
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			_, err = c.Bot.SetChatAdministratorCustomTitleWithContext(c.Ctx, chatID, target.ID, title, nil)
+			if err = promotionCall(c, err); err == nil {
+				break
+			}
+			if code, p := tgProblem(err); code != 400 || strings.Contains(p, "emoji") {
+				break
+			}
+			sleepFor(700 * time.Millisecond)
+		}
+		if err != nil {
+			code, p := tgProblem(err)
 			var me *core.ModerationError
-			if code, _ := tgProblem(err); code != 400 && !errors.As(err, &me) {
+			if code != 400 && !errors.As(err, &me) {
 				return err
 			}
+			slog.Info("Could not set the title of a new admin", "chat", chatID, "user", target.ID, "reason", p)
 			reason := c.T("promote.i_couldn_t_set_the_title")
 			if strings.Contains(p, "emoji") {
 				reason = c.T("promote.a_title_can_t_contain_emoji")
+			} else if p != "" {
+				reason += " (" + text.Esc(p) + ")" // what Telegram said, to find out why
 			}
 			titleLine = c.T("promote.title_not_set", core.V{"reason": reason})
 		} else {
