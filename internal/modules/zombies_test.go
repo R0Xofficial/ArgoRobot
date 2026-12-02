@@ -98,3 +98,22 @@ func TestZombiesMTProto(t *testing.T) {
 	modules.WaitZombieTasks()
 	contains(t, editedText(e), "No deleted accounts")
 }
+
+func TestZombiesUnknownAccount(t *testing.T) {
+	e := setup2(t)
+	// Telegram no longer knows the account (400 "user not found" from the fake): it is removed all the same.
+	if _, err := e.App.DB.Exec(e.Ctx(), "INSERT INTO user_chats (user_id, chat_id) VALUES (950, $1)", chat); err != nil {
+		t.Fatal(err)
+	}
+	e.Fake.SetMember(chat, 951, "", "member", nil) // a deleted account with an empty name
+	if _, err := e.App.DB.Exec(e.Ctx(), "INSERT INTO user_chats (user_id, chat_id) VALUES (951, $1)", chat); err != nil {
+		t.Fatal(err)
+	}
+	e.Fake.Reset()
+	e.Send(Msg{Chat: chat, From: alice, Text: "/zombies"})
+	modules.WaitZombieTasks()
+	if len(e.Fake.Calls("banChatMember")) != 2 {
+		t.Fatalf("bans %+v", e.Fake.Calls("banChatMember"))
+	}
+	contains(t, editedText(e), "Removed <b>2</b>")
+}

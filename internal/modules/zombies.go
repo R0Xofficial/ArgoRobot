@@ -44,18 +44,45 @@ func zombiePresent(m *gotgbot.MergedChatMember) bool {
 	return m.Status == "member"
 }
 
+// goneAccount: Telegram's answer for an account it no longer knows ("user not found" and friends). A deleted account is
+// often answered this way instead of with a "Deleted Account" name.
+func goneAccount(err error) bool {
+	tg := core.TgError(err)
+	if tg == nil || tg.Code != 400 {
+		return false
+	}
+	d := strings.ToLower(tg.Description)
+	return strings.Contains(d, "user not found") || strings.Contains(d, "user_id_invalid") ||
+		strings.Contains(d, "participant_id_invalid") || strings.Contains(d, "user is deleted")
+}
+
 // scanDeleted: which of the people I know are deleted accounts still in the chat, going by what Telegram says about each.
+// An account Telegram no longer knows counts as deleted too (removing it is harmless if it was not in the chat).
 func scanDeleted(ctx context.Context, c *core.Ctx, chatID int64, ids []int64) []int64 {
 	var deleted []int64
 	unreadable, gone := 0, 0
 	for _, id := range ids {
-		cm, err := c.Bot.GetChatMemberWithContext(ctx, chatID, id, nil)
-		if err != nil {
-			if wait := retryAfter(err); wait > 0 {
-				sleepFor(wait)
-				continue
+		if ctx.Err() != nil {
+			slog.Warn("Zombies: scan stopped", "chat", chatID, "err", ctx.Err())
+			break
+		}
+		var cm gotgbot.ChatMember
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			cm, err = c.Bot.GetChatMemberWithContext(ctx, chatID, id, nil)
+			wait := retryAfter(err)
+			if err == nil || wait == 0 {
+				break
 			}
-			unreadable++ // e.g. an account Telegram no longer returns
+			sleepFor(wait)
+		}
+		if err != nil {
+			if goneAccount(err) {
+				deleted = append(deleted, id)
+			} else {
+				unreadable++
+				slog.Info("Zombies: unreadable", "user", id, "chat", chatID, "err", err)
+			}
 			sleepFor(zombiePause)
 			continue
 		}
@@ -65,22 +92,20 @@ func scanDeleted(ctx context.Context, c *core.Ctx, chatID int64, ids []int64) []
 			gone++ // known to me, but no longer in the chat
 		}
 		name := strings.TrimSpace(m.User.FirstName)
-		if !isDeletedName(name) && (name == "" || strings.Contains(strings.ToLower(name), "delet")) {
-			slog.Info("Zombies: odd account", "user", id, "chat", chatID, "name", name, "status", m.Status)
-		}
-		if isDeletedName(name) && present {
+		if present && (name == "" || isDeletedName(name)) {
 			deleted = append(deleted, id)
+		} else if strings.Contains(strings.ToLower(name), "delet") {
+			slog.Info("Zombies: odd account", "user", id, "chat", chatID, "name", name, "status", m.Status)
 		}
 		sleepFor(zombiePause)
 	}
-	if unreadable > 0 || gone > 0 {
-		slog.Info("Zombies: checked", "chat", chatID, "checked", len(ids), "unreadable", unreadable, "gone", gone, "found", len(deleted))
-	}
+	slog.Info("Zombies: checked", "chat", chatID, "checked", len(ids), "unreadable", unreadable, "gone", gone, "found", len(deleted))
 	return deleted
 }
 
 func sweepZombies(c *core.Ctx, progress *gotgbot.Message, ids []int64) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
+	defer cancel()
 	chatID := c.Msg.Chat.Id
 	found, removed, failed := 0, 0, 0
 	var reasons []string
@@ -92,7 +117,10 @@ func sweepZombies(c *core.Ctx, progress *gotgbot.Message, ids []int64) {
 			}
 		}()
 		var deleted []int64
-		if listed, ok := c.App.ChatMembers(ctx, chatID); ok {
+		listCtx, stop := context.WithTimeout(ctx, 90*time.Second) // a stuck MTProto listing must not hold the sweep forever
+		listed, ok := c.App.ChatMembers(listCtx, chatID)
+		stop()
+		if ok {
 			for _, m := range listed {
 				if m.Deleted {
 					deleted = append(deleted, m.ID)
