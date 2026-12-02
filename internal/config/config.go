@@ -23,8 +23,8 @@ type Settings struct {
 	LogThreadID   int64
 	CommandPrefix string // characters that can start a command
 
-	// ChatCleanupHours is how often the stored chats are checked against Telegram. 0 turns the schedule off.
-	ChatCleanupHours float64
+	// DatabaseCleanupHours is how often the database is cleaned: stored chats are checked against Telegram. 0 turns the schedule off.
+	DatabaseCleanupHours float64
 
 	// LogReportHours is how often the log goes to the developer log as a .txt file. 0 turns the reports off.
 	LogReportHours float64
@@ -112,12 +112,12 @@ func Load(envFile string) (*Settings, error) {
 		s.LocalesDir = "locales"
 	}
 	var errs []error
-	s.ChatCleanupHours = 24
-	if v := get("CHAT_CLEANUP_HOURS"); v != "" {
+	s.DatabaseCleanupHours = 24
+	if v := get("DATABASE_CLEANUP_HOURS"); v != "" {
 		if h, err := strconv.ParseFloat(v, 64); err != nil || h < 0 {
-			errs = append(errs, errors.New("CHAT_CLEANUP_HOURS must be a number of hours (0 = off)"))
+			errs = append(errs, errors.New("DATABASE_CLEANUP_HOURS must be a number of hours (0 = off)"))
 		} else {
-			s.ChatCleanupHours = h
+			s.DatabaseCleanupHours = h
 		}
 	}
 	if v := get("API_ID"); v != "" {

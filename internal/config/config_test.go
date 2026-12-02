@@ -7,7 +7,7 @@ import (
 )
 
 var allKeys = []string{"BOT_TOKEN", "OWNER_ID", "DATABASE_URL", "API_ID", "API_HASH", "LOG_REPORT_HOURS",
-	"CHAT_CLEANUP_HOURS", "DEV_LOG_CHAT", "DEV_LOG_THREAD_ID", "LOG_CHAT_ID", "LOG_THREAD_ID", "LOG_LEVEL",
+	"DATABASE_CLEANUP_HOURS", "DEV_LOG_CHAT", "DEV_LOG_THREAD_ID", "LOG_CHAT_ID", "LOG_THREAD_ID", "LOG_LEVEL",
 	"COMMAND_PREFIXES", "LOCALES_DIR", "TELEGRAM_API_URL", "SUPPORT_CHAT_USERNAME", "GITHUB_URL"}
 
 func clearEnv(t *testing.T) {
@@ -34,7 +34,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.LogReportHours != 6 || s.ChatCleanupHours != 24 || s.APIID != 0 || s.APIHash != "" {
+	if s.LogReportHours != 6 || s.DatabaseCleanupHours != 24 || s.APIID != 0 || s.APIHash != "" {
 		t.Errorf("%+v", s)
 	}
 }
@@ -43,12 +43,12 @@ func TestDefaults(t *testing.T) {
 func TestAllSettingsFromTheEnvFile(t *testing.T) {
 	clearEnv(t)
 	s, err := Load(writeEnv(t, minimal+"API_ID=12345\nAPI_HASH=\"abcdef\"\nLOG_REPORT_HOURS=2.5\n"+
-		"CHAT_CLEANUP_HOURS=12\nDEV_LOG_CHAT=-100123\nDEV_LOG_THREAD_ID=7\nLOG_LEVEL=debug\n"))
+		"DATABASE_CLEANUP_HOURS=12\nDEV_LOG_CHAT=-100123\nDEV_LOG_THREAD_ID=7\nLOG_LEVEL=debug\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s.APIID != 12345 || s.APIHash != "abcdef" || s.LogReportHours != 2.5 ||
-		s.ChatCleanupHours != 12 || s.DevLogChat != -100123 || s.DevLogThread != 7 || s.LogLevel != "DEBUG" {
+		s.DatabaseCleanupHours != 12 || s.DevLogChat != -100123 || s.DevLogThread != 7 || s.LogLevel != "DEBUG" {
 		t.Errorf("%+v", s)
 	}
 }
@@ -72,7 +72,7 @@ func TestEnvironmentBeatsTheFileAndBadValuesAreReported(t *testing.T) {
 	if err != nil || s.LogReportHours != 9 {
 		t.Fatalf("%+v %v", s, err)
 	}
-	for _, bad := range []string{"API_ID=abc", "LOG_REPORT_HOURS=-1", "CHAT_CLEANUP_HOURS=x"} {
+	for _, bad := range []string{"API_ID=abc", "LOG_REPORT_HOURS=-1", "DATABASE_CLEANUP_HOURS=x"} {
 		clearEnv(t)
 		if _, err := Load(writeEnv(t, minimal+bad+"\n")); err == nil {
 			t.Errorf("%s was accepted", bad)
