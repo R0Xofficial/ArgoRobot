@@ -16,7 +16,7 @@ func TestConnectMTProtoOffline(t *testing.T) {
 	os.Chdir(dir)
 	defer os.Chdir(old)
 	start := time.Now()
-	c, err := connectMTProto(12345, "0123456789abcdef0123456789abcdef", "1:token")
+	c, err := connectMTProto(12345, "0123456789abcdef0123456789abcdef", "1:token", nil)
 	if err == nil {
 		c.Close()
 		t.Fatal("connected without a network")

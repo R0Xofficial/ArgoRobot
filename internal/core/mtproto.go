@@ -105,7 +105,7 @@ func (a *App) memberLister() MemberLister {
 	if l, try := ready(); l != nil || !try {
 		return l
 	}
-	c, err := connectMTProto(a.Cfg.APIID, a.Cfg.APIHash, a.Cfg.BotToken)
+	c, err := connectMTProto(a.Cfg.APIID, a.Cfg.APIHash, a.Cfg.BotToken, dbHashes{a})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
@@ -156,13 +156,42 @@ func (a *App) StopMTProto() {
 
 // --- The connection ---------------------------------------------------------------------
 
+// hashStore keeps the access hashes between restarts.
+type hashStore interface {
+	Load(channelID int64) (int64, bool)
+	Save(channelID, hash int64)
+}
+
+type dbHashes struct{ a *App }
+
+func (d dbHashes) Load(id int64) (int64, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var hash int64
+	if err := d.a.DB.Pool.QueryRow(ctx, "SELECT access_hash FROM mtproto_hashes WHERE channel_id = $1", id).Scan(&hash); err != nil {
+		return 0, false
+	}
+	return hash, true
+}
+
+func (d dbHashes) Save(id, hash int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := d.a.DB.Pool.Exec(ctx, `INSERT INTO mtproto_hashes (channel_id, access_hash) VALUES ($1, $2)
+		ON CONFLICT (channel_id) DO UPDATE SET access_hash = EXCLUDED.access_hash`, id, hash); err != nil {
+		slog.Warn("Could not save an MTProto access hash", "channel", id, "err", err, "module", "core.mtproto")
+	}
+}
+
 type mtClient struct {
+	store  hashStore // nil: the hashes are only kept in memory
 	api    *tg.Client
+	hashes sync.Map // channel id -> access hash, learned from the updates the bot receives
 	cancel context.CancelFunc
 	done   chan struct{}
 }
 
-func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
+func connectMTProto(apiID int, apiHash, token string, store hashStore) (*mtClient, error) {
 	if err := os.MkdirAll(filepath.Dir(SessionFile), 0o700); err != nil {
 		return nil, err
 	}
@@ -172,9 +201,12 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 		return nil, fmt.Errorf("the session file can't be written (check the owner of the argo-data volume): %w", err)
 	}
 	_ = f.Close()
+	mc := &mtClient{done: make(chan struct{}), store: store}
+	// A bot can't name a supergroup to MTProto without its access hash (CHANNEL_INVALID), and the Bot API doesn't give
+	// it out. Every update the bot receives carries the hash of its chat, so they are remembered here.
 	opts := telegram.Options{
 		SessionStorage: &session.FileStorage{Path: SessionFile},
-		NoUpdates:      true,
+		UpdateHandler:  telegram.UpdateHandlerFunc(func(_ context.Context, u tg.UpdatesClass) error { mc.learn(u); return nil }),
 	}
 	if os.Getenv("MTPROTO_DEBUG") != "" { // the library's own log, to find out why a connection hangs
 		opts.Logger = gotdLog{}
@@ -184,7 +216,7 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 	ready := make(chan error, 1)
 	var stage atomic.Value // where the connection is, to say what hung when it times out
 	stage.Store("connecting")
-	mc := &mtClient{api: client.API(), cancel: cancel, done: make(chan struct{})}
+	mc.api, mc.cancel = client.API(), cancel
 	go func() {
 		defer close(mc.done)
 		err := client.Run(ctx, func(ctx context.Context) error {
@@ -220,8 +252,52 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 	}
 }
 
+// learn remembers the access hash of every channel in an update.
+func (m *mtClient) learn(u tg.UpdatesClass) {
+	var chats []tg.ChatClass
+	switch v := u.(type) {
+	case *tg.Updates:
+		chats = v.Chats
+	case *tg.UpdatesCombined:
+		chats = v.Chats
+	}
+	for _, c := range chats {
+		if ch, ok := c.(*tg.Channel); ok && ch.AccessHash != 0 {
+			if old, had := m.hashes.Swap(ch.ID, ch.AccessHash); (!had || old.(int64) != ch.AccessHash) && m.store != nil {
+				go m.store.Save(ch.ID, ch.AccessHash) // new, or changed: remember it for the next start
+			}
+		}
+	}
+}
+
 func (m *mtClient) Members(ctx context.Context, chatID int64) ([]ChatMember, error) {
-	return listMembers(ctx, m.api, chatID, maxMembers)
+	var hash int64
+	if chatID <= -1_000_000_000_000 {
+		// The command that started this reached the MTProto connection too; give its update a moment to arrive.
+		id := -chatID - 1_000_000_000_000
+		if v, ok := m.hashes.Load(id); ok {
+			hash = v.(int64)
+		} else if m.store != nil {
+			if h, ok := m.store.Load(id); ok {
+				hash = h
+				m.hashes.Store(id, h)
+			}
+		}
+		for i := 0; i < 50 && hash == 0; i++ {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+			if v, ok := m.hashes.Load(id); ok {
+				hash = v.(int64)
+			}
+		}
+		if hash == 0 {
+			slog.Warn("MTProto: no access hash for the chat yet", "chat", chatID, "module", "core.mtproto")
+		}
+	}
+	return listMembers(ctx, m.api, chatID, maxMembers, hash)
 }
 
 func (m *mtClient) Close() error {
@@ -254,12 +330,12 @@ func usersOf(list []tg.UserClass, into map[int64]ChatMember, order *[]int64) {
 
 // listMembers is (id, deleted account) of everyone in the chat. A Bot API chat id -100... is a supergroup or channel
 // (a bot may name a channel it belongs to without its access hash), other negative ids are basic groups.
-func listMembers(ctx context.Context, api mtAPI, chatID int64, limit int) ([]ChatMember, error) {
+func listMembers(ctx context.Context, api mtAPI, chatID int64, limit int, accessHash int64) ([]ChatMember, error) {
 	found := map[int64]ChatMember{}
 	var order []int64
 	switch {
 	case chatID <= -1_000_000_000_000:
-		channel := &tg.InputChannel{ChannelID: -chatID - 1_000_000_000_000}
+		channel := &tg.InputChannel{ChannelID: -chatID - 1_000_000_000_000, AccessHash: accessHash}
 		for offset := 0; offset < limit; {
 			resp, err := api.ChannelsGetParticipants(ctx, &tg.ChannelsGetParticipantsRequest{
 				Channel: channel, Filter: &tg.ChannelParticipantsRecent{}, Offset: offset, Limit: participantsPage,
