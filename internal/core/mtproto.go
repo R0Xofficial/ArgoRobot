@@ -166,6 +166,12 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 	if err := os.MkdirAll(filepath.Dir(SessionFile), 0o700); err != nil {
 		return nil, err
 	}
+	// The library retries a failed session save over and over, which looks like a hang: say what is wrong right away.
+	f, err := os.OpenFile(SessionFile, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("the session file can't be written (check the owner of the argo-data volume): %w", err)
+	}
+	_ = f.Close()
 	opts := telegram.Options{
 		SessionStorage: &session.FileStorage{Path: SessionFile},
 		NoUpdates:      true,
