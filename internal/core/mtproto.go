@@ -2,13 +2,13 @@ package core
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gotd/td/session"
@@ -171,12 +171,16 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	ready := make(chan error, 1)
+	var stage atomic.Value // where the connection is, to say what hung when it times out
+	stage.Store("connecting")
 	mc := &mtClient{api: client.API(), cancel: cancel, done: make(chan struct{})}
 	go func() {
 		defer close(mc.done)
 		err := client.Run(ctx, func(ctx context.Context) error {
+			stage.Store("checking the session")
 			st, err := client.Auth().Status(ctx)
 			if err == nil && !st.Authorized {
+				stage.Store("logging in the bot")
 				_, err = client.Auth().Bot(ctx, token)
 			}
 			ready <- err
@@ -201,7 +205,7 @@ func connectMTProto(apiID int, apiHash, token string) (*mtClient, error) {
 		return mc, nil
 	case <-time.After(mtConnectTimeout):
 		cancel()
-		return nil, errors.New("timed out")
+		return nil, fmt.Errorf("timed out while %v", stage.Load())
 	}
 }
 
