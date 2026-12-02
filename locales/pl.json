@@ -655,7 +655,7 @@
  "federations.wants_to_make_you_an_admin": "{user_id}, {id} chce Cię zrobić adminem federacji {fed}. Zgadzasz się?",
  "federations.with_no_reason": ", bez podania powodu.",
  "federations.with_reason": ", z powodem:\n{reason}",
- "federations.would_you_like_to_update_this": "\n\nCzy chcesz zaktualizować ten powód?\n\nNowy powód:\n{reason}",
+ "federations.would_you_like_to_update_this": "\n\nCzy chcesz zaktualizować ten powód?\n\n<b>Nowy powód:</b>\n{reason}",
  "federations.you_administer_several_federations_use_this": "Administrujesz kilkoma federacjami. Użyj tego polecenia w czacie, który należy do tej, o którą Ci chodzi.",
  "federations.you_already_own_a_federation_everyone": "Już masz federację. Każdy może mieć tylko jedną.",
  "federations.you_already_own_it": "Już ją masz.",

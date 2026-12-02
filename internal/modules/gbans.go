@@ -102,10 +102,13 @@ func gbanLogText(l i18n.Lang, p logParts) string {
 		l.T("gbans.initiated_from", i18n.V{"origin": p.origin}),
 		"",
 		l.T("gbans.user", i18n.V{"target": p.target}),
-		l.T("gbans.reason", i18n.V{"reason": text.Esc(p.reason)}),
 	}
-	if p.oldReason != "" {
-		lines = append(lines, "<b>Old Reason:</b> <code>"+text.Esc(p.oldReason)+"</code>")
+	if p.oldReason != "" { // an update shows both, as /fban does
+		lines = append(lines,
+			"<b>"+l.T("federations.previous_reason")+":</b> <code>"+text.Esc(p.oldReason)+"</code>",
+			"<b>"+l.T("federations.new_reason")+":</b> <code>"+text.Esc(p.reason)+"</code>")
+	} else {
+		lines = append(lines, l.T("gbans.reason", i18n.V{"reason": text.Esc(p.reason)}))
 	}
 	if !p.noTimestamp {
 		lines = append(lines, "<b>Timestamp:</b> "+core.Timestamp(time.Time{}))

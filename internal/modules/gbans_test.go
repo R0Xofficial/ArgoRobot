@@ -62,7 +62,7 @@ func TestGbanByStaff(t *testing.T) {
 	e.Send(Msg{Chat: chat, From: sudo, Text: "/gban 30 spammer"})
 	contains(t, lastText(t, e), "No changes made")
 	e.Send(Msg{Chat: chat, From: sudo, Text: "/gban 30 worse"})
-	contains(t, lastText(t, e), "Old Reason:</b> <code>spammer</code>")
+	contains(t, lastText(t, e), "Previous Reason:</b> <code>spammer</code>")
 	// whoever is protected can't be banned
 	e.Send(Msg{Chat: chat, From: sudo, Text: "/gban 61 nope"})
 	contains(t, lastText(t, e), "Nice Try")
