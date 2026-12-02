@@ -24,6 +24,7 @@ services:
       LOG_REPORT_HOURS: ${LOG_REPORT_HOURS:-6}
       API_ID: ${API_ID:-}
       API_HASH: ${API_HASH:-}
+      MTPROTO_DEBUG: ${MTPROTO_DEBUG:-}   # 1 = the MTProto library log, for finding why it does not connect
     volumes:
       - argo-data:/app/data   # the MTProto session (see API_ID)
     networks:
