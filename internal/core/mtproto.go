@@ -117,6 +117,15 @@ func (a *App) memberLister() MemberLister {
 	return c
 }
 
+// StartMTProto connects in the background right at the start, so the first command that needs the member list
+// doesn't wait for the connection (or for its timeout).
+func (a *App) StartMTProto() {
+	if a.Cfg.APIID == 0 || a.Cfg.APIHash == "" {
+		return
+	}
+	go a.memberLister()
+}
+
 // ChatMembers is everyone in the chat, or ok = false when that can't be had (MTProto is off or failed).
 func (a *App) ChatMembers(ctx context.Context, chatID int64) ([]ChatMember, bool) {
 	l := a.memberLister()
