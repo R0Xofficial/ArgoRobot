@@ -177,6 +177,8 @@ func run() error {
 	go app.RunCaptchaSweeper(ctx, bot)
 	go app.RunLogReport(ctx, cfg.LogReportHours) // the log, as a file, to the developer log
 
+	app.StartMTProto() // the member list for /zombies: connect now, not on the first command
+
 	<-ctx.Done()
 
 	// The notice goes first, and every step that talks to Telegram has a time limit: the container is killed when
