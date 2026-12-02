@@ -160,6 +160,12 @@ CREATE TABLE IF NOT EXISTS user_chats (
 );
 CREATE INDEX IF NOT EXISTS user_chats_chat_idx ON user_chats (chat_id);
 
+-- What the MTProto client needs to name a supergroup (the Bot API doesn't give it out). Kept, so a restart doesn't lose it.
+CREATE TABLE IF NOT EXISTS mtproto_hashes (
+    channel_id  BIGINT PRIMARY KEY,
+    access_hash BIGINT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS blacklist (
     id             BIGSERIAL,
     chat_id        BIGINT NOT NULL,
