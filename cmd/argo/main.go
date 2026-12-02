@@ -172,7 +172,7 @@ func run() error {
 	}
 	slog.Info("Requesting update types: " + strings.Join(allowedUpdates, ", "))
 
-	go app.RunCleanupSchedule(ctx, cfg.ChatCleanupHours)
+	go app.RunCleanupSchedule(ctx, cfg.DatabaseCleanupHours)
 	go app.RunNightSweeper(ctx, bot)
 	go app.RunCaptchaSweeper(ctx, bot)
 	go app.RunLogReport(ctx, cfg.LogReportHours) // the log, as a file, to the developer log
