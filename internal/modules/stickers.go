@@ -216,6 +216,13 @@ func cmdKang(c *core.Ctx) error {
 		}
 		c.App.ForgetCooldown(key)
 		slog.Warn("kang failed", "user", user.Id, "err", perr)
+		if tg := core.TgError(perr); tg != nil && strings.Contains(strings.ToLower(tg.Description), "peer_id_invalid") {
+			// A pack can only belong to someone who has started me in private.
+			_, e := c.Reply(c.T("stickers.start_me_in_private_first"), &gotgbot.InlineKeyboardMarkup{InlineKeyboard: [][]gotgbot.InlineKeyboardButton{{
+				{Text: c.T("stickers.open_my_chat"), Url: "https://t.me/" + c.Bot.Username + "?start=kang"},
+			}}})
+			return e
+		}
 		if core.TgError(perr) != nil {
 			c.Say(c.T("stickers.telegram_refused_it", core.V{"reason": text.Esc(refusal(c, perr))}))
 		} else {

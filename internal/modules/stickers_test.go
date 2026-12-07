@@ -101,3 +101,17 @@ func TestKang(t *testing.T) {
 	}
 
 }
+
+func TestKangNeedsPrivateStart(t *testing.T) {
+	e := setup2(t)
+	// Telegram makes a pack only for someone who has started the bot in private.
+	e.Fake.Fail("getStickerSet", 400, "Bad Request: STICKERSET_INVALID")
+	e.Fake.Fail("createNewStickerSet", 400, "Bad Request: PEER_ID_INVALID")
+	m := stickerMsg(carol, "😀", nil)
+	e.Send(Msg{Chat: chat, From: bob, Text: "/kang", Reply: &m})
+	got := lastText(t, e)
+	contains(t, got, "started me in private")
+	if strings.Contains(got, "PEER_ID_INVALID") {
+		t.Errorf("the raw error is shown: %q", got)
+	}
+}
