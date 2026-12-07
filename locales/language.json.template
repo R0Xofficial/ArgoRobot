@@ -1706,6 +1706,8 @@
   "stickers.reply_to_the_sticker_you_want": "Reply to the sticker you want as an image.",
   "stickers.s_kang_pack": "'s {v} kang pack #{number}",
   "stickers.slow_down_one_sticker_at_a": "Slow down, one sticker at a time.",
+  "stickers.start_me_in_private_first": "I can only make a sticker pack for you after you've started me in private. Press the button, tap Start, then send /kang again.",
+  "stickers.open_my_chat": "Open my chat",
   "stickers.sticker_added_to_your_new_pack": "Sticker {emoji} added to your new pack.",
   "stickers.sticker_added_to_your_pack": "Sticker {emoji} added to your pack.",
   "stickers.telegram_refused_it": "Telegram refused it: {reason}",

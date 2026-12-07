@@ -1609,6 +1609,8 @@
  "stickers.reply_to_the_sticker_you_want": "Odpowiedz na naklejkę, którą chcesz mieć jako obraz.",
  "stickers.s_kang_pack": "Paczka \"kang\": {v}, nr {number}",
  "stickers.slow_down_one_sticker_at_a": "Zwolnij, jedna naklejka naraz.",
+ "stickers.start_me_in_private_first": "Mogę stworzyć dla Ciebie paczkę naklejek dopiero po tym, jak uruchomisz mnie na prywatnym czacie. Naciśnij przycisk, kliknij Start i wyślij /kang jeszcze raz.",
+ "stickers.open_my_chat": "Otwórz mój czat",
  "stickers.sticker_added_to_your_new_pack": "Naklejka {emoji} dodana do Twojej nowej paczki.",
  "stickers.sticker_added_to_your_pack": "Naklejka {emoji} dodana do Twojej paczki.",
  "stickers.telegram_refused_it": "Telegram to odrzucił: {reason}",
