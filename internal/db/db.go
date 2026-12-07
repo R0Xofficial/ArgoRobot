@@ -208,6 +208,21 @@ CREATE TABLE IF NOT EXISTS notes (
     PRIMARY KEY (chat_id, name)
 );
 
+-- Messages the bot posts again and again: every_hours is 1..24 and next_at is when it is due (NULL: one interval from now).
+CREATE TABLE IF NOT EXISTS reminders (
+    chat_id       BIGINT NOT NULL,
+    name          TEXT NOT NULL,
+    content       TEXT NOT NULL DEFAULT '',
+    media_type    TEXT,
+    media_file_id TEXT,
+    every_hours   INTEGER NOT NULL,
+    next_at       TIMESTAMPTZ,
+    failures      INTEGER NOT NULL DEFAULT 0,
+    created_by    BIGINT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (chat_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS whitelist (
     user_id       BIGINT PRIMARY KEY,
     added_by      BIGINT,

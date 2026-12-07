@@ -354,6 +354,22 @@ var helpData = map[string]*core.Help{
 			{Usage: "/nighttz <zone>", Description: "nightmode.help.the_time_zone_of_those"},
 		},
 	},
+	"reminders": {
+		About: "reminders.about",
+		Who:   "common.admins",
+		Entries: []core.HelpEntry{
+			{Usage: "/addReminder <name> <hours> <reply or text>", Description: "reminders.help.set_up_a_message_that_i"},
+			{Usage: "/reminders", Description: "reminders.help.list_the_reminders_of_this_chat"},
+			{Usage: "/rmReminder <name>", Description: "reminders.help.remove_a_reminder"},
+			{Usage: "/clearReminders", Description: "reminders.help.remove_every_reminder_of_this"},
+		},
+		Notes: []core.HelpNote{
+			{Title: "common.formatting", Text: "common.bold_italic_underline_strike_spoiler_code"},
+			{Title: "common.buttons", Text: "notes.note.text_buttonurl_example_com_a"},
+			{Title: "reminders.note.title.how_it_works", Text: "reminders.note.how_it_works"},
+			{Title: "common.examples", Text: "reminders.note.addreminder_kindness_6_be_kind"},
+		},
+	},
 	"notes": {
 		About: "notes.about",
 		Entries: []core.HelpEntry{

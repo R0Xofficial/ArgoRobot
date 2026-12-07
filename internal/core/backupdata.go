@@ -91,6 +91,16 @@ func backupNote(row map[string]any) error {
 	return backupContent(row)
 }
 
+func backupReminder(row map[string]any) error {
+	name, _ := row["name"].(string)
+	name = strings.ToLower(strings.TrimLeft(strings.TrimSpace(name), "#"))
+	if !backupNameRE.MatchString(name) {
+		return errors.New("not a reminder name")
+	}
+	row["name"] = name
+	return backupContent(row)
+}
+
 func backupBlacklisted(row map[string]any) error {
 	pattern, _ := row["pattern"].(string)
 	action, _ := row["action"].(string)
@@ -148,6 +158,11 @@ func backupItems() []BackupItem {
 		{Key: "notes", Label: "Notes", tables: []backupTable{
 			{name: "notes", columns: cols("name", "s", "content", "s", "media_type", "s?", "media_file_id", "s?", "created_by", "i?", "created_at", "t?"),
 				key: []string{"name"}, choices: map[string][]string{"media_type": backupMedia}, check: backupNote, limit: 300},
+		}},
+		{Key: "reminders", Label: "Reminders: messages the bot posts again and again", aliases: []string{"reminder", "announcements"}, tables: []backupTable{
+			{name: "reminders", columns: cols("name", "s", "content", "s", "media_type", "s?", "media_file_id", "s?", "every_hours", "i", "created_by", "i?"),
+				key: []string{"name"}, choices: map[string][]string{"media_type": backupMedia}, ranges: map[string][2]int64{"every_hours": {MinReminderHours, MaxReminderHours}},
+				check: backupReminder, limit: MaxReminders},
 		}},
 		{Key: "filters", Label: "Filters", tables: []backupTable{
 			{name: "filters", columns: cols("pattern", "s", "content", "s", "media_type", "s?", "media_file_id", "s?", "created_by", "i?"),

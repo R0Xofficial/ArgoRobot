@@ -73,6 +73,8 @@ func Register(app *core.App) {
 	registerRules(r)
 	r.Module("notes", "Saved messages anyone can ask for")
 	registerNotes(r)
+	r.Module("reminders", "Messages I post again every few hours")
+	registerReminders(r)
 	r.Module("language", "Language of the bot's texts")
 	registerLanguage(r)
 }

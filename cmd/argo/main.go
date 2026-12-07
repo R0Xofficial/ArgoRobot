@@ -175,6 +175,7 @@ func run() error {
 	go app.RunCleanupSchedule(ctx, cfg.DatabaseCleanupHours)
 	go app.RunNightSweeper(ctx, bot)
 	go app.RunCaptchaSweeper(ctx, bot)
+	go app.RunReminderSweeper(ctx, bot)
 	go app.RunLogReport(ctx, cfg.LogReportHours) // the log, as a file, to the developer log
 
 	app.StartMTProto() // the member list for /zombies: connect now, not on the first command
