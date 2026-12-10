@@ -187,6 +187,7 @@ type mtClient struct {
 	store  hashStore // nil: the hashes are only kept in memory
 	api    *tg.Client
 	hashes sync.Map // channel id -> access hash, learned from the updates the bot receives
+	users  sync.Map // user id -> access hash, the same for the accounts the bot has met (see mtusers.go)
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -255,11 +256,17 @@ func connectMTProto(apiID int, apiHash, token string, store hashStore) (*mtClien
 // learn remembers the access hash of every channel in an update.
 func (m *mtClient) learn(u tg.UpdatesClass) {
 	var chats []tg.ChatClass
+	var users []tg.UserClass
 	switch v := u.(type) {
 	case *tg.Updates:
-		chats = v.Chats
+		chats, users = v.Chats, v.Users
 	case *tg.UpdatesCombined:
-		chats = v.Chats
+		chats, users = v.Chats, v.Users
+	}
+	for _, uc := range users {
+		if usr, ok := uc.(*tg.User); ok && usr.AccessHash != 0 {
+			m.users.Store(usr.ID, usr.AccessHash)
+		}
 	}
 	for _, c := range chats {
 		if ch, ok := c.(*tg.Channel); ok && ch.AccessHash != 0 {

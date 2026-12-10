@@ -1634,6 +1634,7 @@
   "root.help.grant_the_sudo_role": "Grant the Sudo role.",
   "root.help.grant_the_support_role": "Grant the Support role.",
   "root.help.list_every_module_and_whether": "List every module and whether it is enabled.",
+  "root.help.look_a_user_up_through_mtproto": "Look a user up through MTProto and save their name, id and username in the database. Give an @username or an id, or reply to the user. An id only works for accounts the bot has met.",
   "root.help.make_me_leave_the_chat": "Make me leave the chat where you send it.",
   "root.help.measure_the_ping_download_and": "Measure the ping, download and upload speed of my server.",
   "root.help.protect_a_user_from_global": "Protect a user from global bans.",

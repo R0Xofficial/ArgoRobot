@@ -54,6 +54,7 @@ func registerRoot(r *core.Router) {
 	r.CommandRole(core.Developer, cmdStatus, "status")
 	r.CommandRole(core.Developer, cmdLeave, "leave")
 	r.CommandRole(core.Developer, cmdSpeedtest, "speedtest")
+	r.CommandRole(core.Developer, cmdAddUser, "adduser")
 	r.CommandRole(core.Support, cmdStaffRole, "adddev", "addsudo", "addsupport", "rmdev", "rmsudo", "rmsupport")
 	r.CommandRole(core.Support, cmdStaff, "staff")
 	r.ButtonRole(core.Support, cbStaffHome, cbStaffHomePress)

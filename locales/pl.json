@@ -1582,6 +1582,7 @@
  "root.help.grant_the_sudo_role": "Nadaj rolę Sudo.",
  "root.help.grant_the_support_role": "Nadaj rolę Support.",
  "root.help.list_every_module_and_whether": "Wyświetl każdy moduł i czy jest włączony.",
+ "root.help.look_a_user_up_through_mtproto": "Sprawdź użytkownika przez MTProto i zapisz jego imię, id i username w bazie danych. Podaj @username lub id albo odpowiedz na wiadomość użytkownika. Samo id działa tylko dla kont, które bot już poznał.",
  "root.help.make_me_leave_the_chat": "Każ mi opuścić czat, na którym to wyślesz.",
  "root.help.measure_the_ping_download_and": "Zmierz ping oraz prędkość pobierania i wysyłania mojego serwera.",
  "root.help.protect_a_user_from_global": "Chroń użytkownika przed banami globalnymi.",

@@ -428,6 +428,7 @@ var helpData = map[string]*core.Help{
 			{Usage: "/status", Description: "root.help.show_how_i_am_doing", MinRole: 3},
 			{Usage: "/leave", Description: "root.help.make_me_leave_the_chat", MinRole: 3},
 			{Usage: "/speedtest", Description: "root.help.measure_the_ping_download_and", MinRole: 3},
+			{Usage: "/adduser <@username|id>", Description: "root.help.look_a_user_up_through_mtproto", MinRole: 3},
 			{Usage: "/staff", Description: "root.help.show_who_holds_each_staff", MinRole: 1},
 			{Usage: "/adddev <user>", Description: "root.help.grant_the_developer_role_not", MinRole: 4},
 			{Usage: "/rmdev <user>", Description: "root.help.remove_the_developer_role", MinRole: 4},
